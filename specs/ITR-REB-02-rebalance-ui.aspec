@@ -1,0 +1,38 @@
+[meta]
+id: ITR-REB-02
+title: Màn hình xem lịch sử rebalance
+level: M
+status: review
+owner: Frontend
+updated: 2026-12-06
+
+[goal]
+why: Người dùng không biết danh mục đã được rebalance lúc nào và đã mua bán gì
+outcome: Xem được mọi lần rebalance, lệnh đã khớp và tài sản sau mỗi lần trong 2 cú bấm
+
+[context]
+- Web: React 19 + TanStack Query; gọi API của ITR-REB-01
+- Dùng bảng và biểu đồ có sẵn trong design system iTracker
+
+[scope]
++ Danh sách các lần chạy theo kỳ
++ Chi tiết một lần chạy: lệnh mua/bán, tài sản trước và sau
+- Chạy rebalance thủ công từ giao diện
+
+[reqs]
+R1 | must | Xem danh sách các lần rebalance mới nhất trước
+  > WHEN mở trang THEN thấy 12 kỳ gần nhất với trạng thái và thời gian chạy
+R2 | must | Xem chi tiết một lần chạy
+  > WHEN bấm một dòng THEN thấy lệnh mua/bán và tỷ trọng trước/sau
+R3 | should | Lần chạy thất bại được làm nổi bật
+  > WHEN status = FAILED THEN dòng có nhãn đỏ và lý do lỗi
+
+[tasks]
+T1 | - | Trang danh sách các lần chạy | - | R1 | todo
+  @ web/src/pages/rebalance/RunsPage.tsx
+  > Hiện 12 kỳ gần nhất, mới nhất ở trên cùng
+T2 | - | Ngăn chi tiết một lần chạy | T1 | R2 | todo
+  @ web/src/pages/rebalance/RunDetail.tsx
+  > Bấm một dòng → thấy lệnh mua/bán và tỷ trọng trước/sau
+T3 | - | Nhãn lỗi cho lần chạy thất bại | T1 | R3 | todo
+  > Run FAILED có nhãn đỏ và hiện lý do lỗi

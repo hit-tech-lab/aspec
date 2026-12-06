@@ -1,0 +1,173 @@
+// iTracker — rebalance danh mục định kỳ (ví dụ backend, cấp L)
+[meta]
+id: ITR-REB-01
+title: Rebalance danh mục định kỳ
+level: L
+status: doing
+owner: Backend
+updated: 2026-12-06
+
+[goal]
+why: Sau mỗi kỳ danh mục lệch khỏi tỷ trọng mục tiêu; hiện phải tính và đặt lệnh bằng tay
+outcome: Mỗi kỳ hệ thống tự đưa danh mục về tỷ trọng mục tiêu và lưu đủ giao dịch, tài sản
+
+[context]
+- Stack: Java 25, Spring Boot 4 (Spring Framework 7), PostgreSQL 17, Maven
+- Spring Data JPA + Flyway cho migration; test bằng JUnit + Testcontainers (Postgres thật)
+- Đã có PriceService (giá hiện tại) và BrokerClient (đặt lệnh, đang dùng sandbox)
+- Tiền dùng BigDecimal; khối lượng là long, lô tối thiểu 100 cổ phiếu
+ref: docs/itracker/portfolio.md
+
+[scope]
++ Lấy danh mục được chọn cho kỳ hiện tại
++ Phân bổ tỷ trọng (mặc định chia đều)
++ Tính lệnh mua/bán so với danh mục đang giữ
++ Thực hiện giao dịch và lưu tài sản sau rebalance
+- Tối ưu thuế, phí giao dịch
+- Giao diện người dùng (để ITR-REB-02)
+
+[reqs]
+R1 | must | Lấy đúng danh mục được chọn cho kỳ hiện tại
+  > WHEN kỳ có danh mục THEN trả danh sách mã và tỷ trọng cấu hình
+  > WHEN kỳ chưa có danh mục THEN run = SKIPPED, không giao dịch
+R2 | must | Phân bổ tỷ trọng mục tiêu
+  > WHEN không cấu hình tỷ trọng THEN chia đều cho các mã
+  > WHEN có cấu hình mà tổng khác 100% THEN báo lỗi, dừng run
+R3 | must | Tính lệnh mua/bán từ danh mục hiện tại sang danh mục mới
+  > WHEN mã có trong danh mục cũ nhưng không có trong mới THEN bán hết
+  > WHEN chênh lệch nhỏ hơn 1 lô THEN không đặt lệnh
+  > THEN tổng tiền mua không vượt tiền mặt + tiền bán
+R4 | must | Thực hiện giao dịch: bán trước, mua sau
+  > WHEN một lệnh lỗi THEN dừng các lệnh còn lại, run = FAILED, giữ lại lệnh đã khớp
+R5 | must | Lưu tài sản và lịch sử sau rebalance
+  > WHEN run xong THEN holdings khớp với các lệnh đã khớp
+  > THEN mỗi giao dịch có run_id để truy vết
+R6 | should | Không chạy trùng một kỳ
+  > WHEN gọi lại kỳ đã COMPLETED THEN trả kết quả cũ, không giao dịch thêm
+
+[design]
+overview: RebalanceJob (@Scheduled) chạy 5 bước theo thứ tự; mỗi lần chạy là một RebalanceRun có id và trạng thái; mỗi bước ghi DB trong một @Transactional riêng
+package: com.itracker.rebalance
+
+[components]
+C1 | RebalanceJob | Điều phối các bước, cập nhật trạng thái run | C2, C3, C4, C5, C6
+C2 | PortfolioSelector | Lấy danh mục được chọn cho kỳ | -
+C3 | AllocationService | Tính tỷ trọng mục tiêu | -
+C4 | OrderPlanner | So danh mục cũ/mới, sinh lệnh (hàm thuần, không I/O) | C7
+C5 | TradeExecutor | Gửi lệnh qua BrokerClient, ghi transactions | C6, C8
+C6 | HoldingRepository | Spring Data JPA: holdings, transactions | -
+C7 | PriceService | Giá hiện tại (có sẵn) | -
+C8 | BrokerClient | HTTP Service Client tới broker (có sẵn) | -
+
+[data]
+rebalance_run | id uuid pk, account_id uuid, period varchar(7), status varchar(16), error text null, created_at timestamptz
+target_allocation | run_id uuid fk, symbol varchar(10), weight numeric(9,6)
+holding | account_id uuid, symbol varchar(10), qty bigint, avg_price numeric(19,4)
+trade_tx | id uuid pk, run_id uuid fk, symbol varchar(10), side BUY/SELL, qty bigint, price numeric(19,4), status varchar(16)
+
+[api]
+// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · - ghi chú · @ OpenAPI
+POST /api/rebalance/runs | Tạo một lần chạy rebalance cho kỳ | R1, R6
+  < header Idempotency-Key: string, tùy chọn
+  < body accountId: uuid, bắt buộc
+  < body period: string "YYYY-MM", bắt buộc
+  > 202 {runId: uuid, status: "PENDING"}
+  > 200 {runId, status} — kỳ đã chạy rồi, trả lại run cũ (R6)
+  ! 400 INVALID_PERIOD · 404 ACCOUNT_NOT_FOUND · 409 RUN_IN_PROGRESS
+  - Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
+GET /api/rebalance/runs | Danh sách các lần chạy, mới nhất trước | R5
+  < query accountId: uuid, bắt buộc
+  < query limit: int, mặc định 12, tối đa 100
+  > 200 {items: [{runId, period, status, createdAt}], nextCursor: string | null}
+  ! 400 INVALID_LIMIT
+  - Bearer token, quyền portfolio:read
+GET /api/rebalance/runs/{id} | Xem kết quả một lần chạy | R5
+  < path id: uuid
+  > 200 {runId, period, status, orders: [{symbol, side, qty, price, status}], holdings: [{symbol, qty, weight}]}
+  ! 404 RUN_NOT_FOUND · 403 FORBIDDEN
+  - Bearer token, quyền portfolio:read
+
+[flow]
+rebalance: Scheduler>RebalanceJob: chạy kỳ 2026-12 ; RebalanceJob>PortfolioSelector: lấy danh mục kỳ ; RebalanceJob>AllocationService: tính tỷ trọng ; RebalanceJob>HoldingRepository: lấy danh mục hiện tại ; RebalanceJob>OrderPlanner: tính lệnh mua/bán ; RebalanceJob>TradeExecutor: bán trước, mua sau ; TradeExecutor>BrokerClient: đặt từng lệnh ; TradeExecutor>HoldingRepository: lưu giao dịch + tài sản
+
+[decisions]
+D1 | Bán trước, mua sau | Có tiền để mua, không bị âm tiền mặt | Gửi lệnh song song
+D2 | BigDecimal, làm tròn xuống theo lô 100 (RoundingMode.DOWN) | Không sai số tiền, không vượt số dư, đúng quy định sàn | double; làm tròn gần nhất
+D3 | Unique (account_id, period) trên rebalance_run | Chống chạy trùng kỳ ngay ở DB, kể cả khi chạy nhiều instance | ShedLock / Redis lock
+D4 | OrderPlanner là hàm thuần (record vào, record ra) | Dễ unit test, không cần mock DB | Tính trực tiếp trong service
+
+[risks]
+K1 | high | Lỗi giữa chừng: đã bán nhưng chưa mua | Lưu từng lệnh đã khớp, run = FAILED, cho chạy lại phần còn thiếu
+K2 | med | Giá đổi giữa lúc tính và lúc đặt lệnh | Dùng lệnh giới hạn ±1% so với giá lúc tính
+K3 | low | Làm tròn làm tỷ trọng lệch nhẹ | Chấp nhận lệch dưới 1 lô, ghi vào kết quả run
+
+[phases]
+P1 | Tính toán | Lấy danh mục, tỷ trọng, sinh lệnh — chưa giao dịch thật
+P2 | Giao dịch | Thực hiện lệnh, lưu tài sản
+P3 | Vận hành | Lịch chạy, chống trùng, API xem kết quả
+
+[tasks]
+// id | phase | title | deps | reqs | st — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm
+T1 | P1 | Tạo bảng lưu lịch sử rebalance | - | R5 | done
+  @ src/main/resources/db/migration/V12__rebalance.sql
+  @ src/main/java/com/itracker/rebalance/RebalanceRun.java
+  - Tạo rebalance_run, target_allocation, trade_tx
+  - Unique (account_id, period) trên rebalance_run
+  > Migration chạy được trên DB trống và rollback được
+  > Tạo run trùng (account_id, period) bị DB từ chối
+T2 | P1 | Lấy danh mục được chọn cho kỳ | T1 | R1 | done
+  @ src/main/java/com/itracker/rebalance/PortfolioSelector.java#findForPeriod
+  - Trả Optional.empty() khi kỳ chưa có danh mục
+  > Kỳ có danh mục → trả đúng danh sách mã và tỷ trọng
+  > Kỳ chưa có danh mục → trả Optional.empty()
+T3 | P1 | Tính tỷ trọng mục tiêu cho từng mã | - | R2 | done
+  @ src/main/java/com/itracker/rebalance/AllocationService.java#targetWeights
+  - Không cấu hình: chia đều; có cấu hình: tổng phải = 1 (so bằng compareTo)
+  > 3 mã không cấu hình → mỗi mã 0.333333
+T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | doing
+  @ src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
+  @ src/main/java/com/itracker/rebalance/Order.java
+  - record Order(String symbol, Side side, long qty, BigDecimal price)
+  - Giá trị mục tiêu = tổng tài sản × tỷ trọng
+  - qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100
+  - Làm tròn theo D2; trả List<Order>: lệnh SELL trước, BUY sau (D1)
+  > Mã bị loại khỏi danh mục → lệnh bán hết
+  > Tổng mua ≤ tiền mặt + tiền bán
+T5 | P2 | Đặt lệnh qua broker: bán trước, mua sau | T4 | R4 | todo
+  @ src/main/java/com/itracker/rebalance/TradeExecutor.java#execute
+  - Gửi tuần tự qua BrokerClient theo D1, lưu TradeTx sau mỗi lệnh (giảm rủi ro K1)
+  - Lệnh lỗi: dừng, ném RebalanceException kèm danh sách đã khớp
+  > Mọi lệnh SELL được gửi trước lệnh BUY đầu tiên
+  > Lệnh thứ 3 lỗi → không gửi lệnh 4, đã lưu TradeTx của lệnh 1–2, ném RebalanceException
+T6 | P2 | Cập nhật tài sản sau khi khớp lệnh | T5 | R5 | todo
+  @ src/main/java/com/itracker/rebalance/HoldingService.java#applyFills
+  - Cộng/trừ qty, tính lại avg_price khi mua, trong 1 @Transactional
+  > Sau khi khớp, qty và avg_price của holding đúng theo các lệnh
+  > Lỗi giữa chừng → không holding nào bị cập nhật dở
+T7 | P3 | Lên lịch chạy theo kỳ và chống chạy trùng | T6 | R1, R6 | todo
+  @ src/main/java/com/itracker/rebalance/RebalanceJob.java
+  - @Scheduled(cron = "${itracker.rebalance.cron}")
+  - Trạng thái: PENDING → RUNNING → COMPLETED | FAILED | SKIPPED
+  - Bắt DataIntegrityViolationException khi trùng kỳ → trả run cũ (D3)
+  > Mọi bước thành công → run đi PENDING → RUNNING → COMPLETED
+  > Gọi lại kỳ đã COMPLETED → trả run cũ, không tạo giao dịch mới
+  > Kỳ chưa có danh mục → run = SKIPPED
+T8 | P3 | API chạy rebalance và xem kết quả | T7 | R5, R6 | todo
+  @ src/main/java/com/itracker/rebalance/RebalanceController.java
+  - Theo đúng hợp đồng POST /api/rebalance/runs và GET /api/rebalance/runs/{id}
+  > Chạy kỳ 2026-12 với broker sandbox: holding khớp tỷ trọng, lệch dưới 1 lô
+T9 | P3 | Cảnh báo khi một lần chạy thất bại | T7 | R4 | todo
+  @ src/main/java/com/itracker/rebalance/RebalanceAlerts.java
+  - Gửi sự kiện RebalanceFailed kèm run_id và danh sách lệnh đã khớp
+  > Run FAILED → phát đúng 1 sự kiện RebalanceFailed kèm run_id và lệnh đã khớp
+
+[verify]
+- Code đúng chuẩn format của repo (Spotless)
+- Toàn bộ unit test pass
+- Integration test với Postgres thật (Testcontainers) pass
+- Chạy thử một kỳ với broker sandbox: holding khớp tỷ trọng, lệch dưới 1 lô
+
+[log]
+2026-12-04 | T1 | done | migration V12 OK, 3 IT pass
+2026-12-05 | T2 | done | 5 test pass
+2026-12-05 | T3 | done | 6 test pass

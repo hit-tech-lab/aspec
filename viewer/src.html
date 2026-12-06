@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASPEC — Spec cho Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kỹ thuật nhưng ấm, như bảng điều khiển của một thiết bị tốt — muốn chạm vào.
+   IDEA: mặt đồng hồ đo — đầu trang là mặt kính tối với vòng tiến độ, bên dưới là các ngăn thẻ sáng.
+   PICTURE: vòng tiến độ + thanh giai đoạn; đồ thị task có dải giai đoạn; sơ đồ tuần tự có thanh kích hoạt.
+   COLOUR+TYPE: mặt tối #0e1114, nền sáng #eef0f3; xanh lá = xong, vàng = đang làm, đỏ = chặn, cam = thương hiệu; Geist + Geist Mono.
+   LAYOUT: hero tối toàn chiều ngang, thanh tab dính, nội dung tối đa 1240px, popup task 2 cột. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f3,#0d0f12);--card:light-dark(#ffffff,#16191d);--card2:light-dark(#f6f7f9,#1b1f24);--ink:light-dark(#0f1216,#e9ecef);--mut:light-dark(#5a616b,#9aa2ad);
+--line:light-dark(#e0e3e8,#262b31);--line2:light-dark(#cdd2d9,#353b43);--hov:light-dark(#f2f4f7,#1e2228);
+--done:light-dark(#16a34a,#34d07f);--doing:light-dark(#eab308,#facc15);--bad:light-dark(#dc2626,#f87171);--acc:#ff5a1f;--info:light-dark(#2563eb,#7aa7ff);
+--done-s:light-dark(#dcfce7,#12321f);--doing-s:light-dark(#fef3c7,#3a3110);--bad-s:light-dark(#fee2e2,#3a1616);--info-s:light-dark(#dbeafe,#15233f);
+--edge:light-dark(#b4bbc5,#4a515b);--sh:0 1px 2px rgba(15,18,22,.06),0 10px 28px -16px rgba(15,18,22,.22);--sh2:0 2px 4px rgba(15,18,22,.08),0 22px 44px -20px rgba(15,18,22,.35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body.nos{overflow:hidden}
+code,.mono,textarea{font-family:"Geist Mono",ui-monospace,Menlo,Consolas,monospace}
+code{background:var(--card2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:.84em;overflow-wrap:anywhere;word-break:break-word}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .12s,background .15s,border-color .15s,box-shadow .15s}
+button:hover{border-color:var(--ink)}button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.id{font-family:"Geist Mono",monospace;font-size:12.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+html{scroll-padding-top:80px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{.bar,.tabs,#ed,dialog,.vtools{display:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:#0e1114;color:#eef0f3;position:relative;overflow:hidden;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(900px 380px at 88% -10%,rgba(255,90,31,.22),transparent 60%),radial-gradient(700px 300px at 0% 120%,rgba(52,208,127,.12),transparent 60%),linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/100% 28px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0}
+.brand{color:inherit;text-decoration:none;font-weight:700;letter-spacing:.01em;margin-right:auto;display:flex;align-items:center;gap:10px;font-size:15px}
+.brand i{width:22px;height:22px;border-radius:7px;background:conic-gradient(from 200deg,var(--acc),#ffb38a,var(--acc));box-shadow:0 0 18px rgba(255,90,31,.6)}
+.brand span{color:#9aa2ad;font-weight:500}
+.hb{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#eef0f3;min-height:38px}
+.hb:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35)}
+.hb.pri{background:#eef0f3;color:#0e1114;border-color:#eef0f3}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,4vw,56px);align-items:center;padding:clamp(18px,3vw,36px) 0 22px}
+.chipsl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#aeb5bf}
+.hpill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;border:1px solid rgba(255,255,255,.16);white-space:nowrap;color:#dfe3e8;text-decoration:none}
+.hpill.lv{background:#eef0f3;color:#0e1114;font-weight:700;border-color:#eef0f3}
+.hpill.ok{border-color:rgba(52,208,127,.5);color:#7ee2aa}.hpill.err{border-color:rgba(248,113,113,.6);color:#fca5a5}
+.hero h1{font-size:clamp(30px,4.6vw,52px);line-height:1.04;margin:14px 0 10px;font-weight:700;letter-spacing:-.02em;text-wrap:balance;max-width:22ch}
+.hero .out{font-size:17px;color:#c3c9d1;max-width:62ch;margin:0}
+.ringw{position:relative;width:176px;height:176px;flex:none}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.rg{fill:none;stroke-width:13;stroke-linecap:butt}.rg.bgc{stroke:rgba(255,255,255,.08)}
+.rg.done{stroke:#34d07f}.rg.doing{stroke:#facc15}.rg.blocked{stroke:#f87171}
+.rg.anim{animation:draw 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes draw{from{stroke-dasharray:0 400}}
+.rc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.rc b{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.02em}.rc span{font-size:13px;color:#aeb5bf;margin-top:4px}
+.pbar{display:flex;gap:8px;padding:0 0 26px}
+.pg{display:grid;gap:7px;text-decoration:none;color:inherit;min-width:64px;cursor:pointer}
+.pt{display:flex;height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.pt i{display:block;height:100%;transform-origin:left;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+.pt i.done{background:#34d07f}.pt i.doing{background:#facc15}.pt i.blocked{background:#f87171}
+@keyframes grow{from{transform:scaleX(0)}}
+.pg:hover .pt{box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.pl{font-size:13px;color:#aeb5bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl b{color:#fff;font-weight:600}
+@media(max-width:700px){.hgrid{grid-template-columns:1fr}.ringw{width:132px;height:132px}.rc b{font-size:30px}.bar .lbl{display:none}}
+</style>
+<header class="hero"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="#danh-sach" id="brand"><i></i>ASPEC <span>Spec cho team và AI</span></a>
+    <button class="hb" id="bDir" title="Chọn thư mục specs/ (không chọn cả dự án)"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbl">Thư mục specs</span></button>
+    <button class="hb" id="bFile" title="Mở một file .aspec"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg><span class="lbl">Mở file</span></button>
+    <button class="hb" id="bEx">Ví dụ</button>
+    <button class="hb" id="bNew">Tạo mới</button>
+    <button class="hb" id="bStd">Tiêu chuẩn</button>
+    <button class="hb pri" id="bEd" title="Xem, sửa, copy hoặc tải nguồn .aspec"><svg class="ic" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>Nguồn</button>
+  </div>
+  <div id="hero"></div>
+</div></header>
+
+<style>
+.tabs{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px;scrollbar-width:none}
+.tabs a{flex:none;display:inline-flex;align-items:center;gap:8px;color:var(--mut);text-decoration:none;padding:9px 14px;border-radius:10px;font-size:14.5px;font-weight:500;white-space:nowrap;transition:background .15s,color .15s}
+.tabs a:hover{color:var(--ink);background:var(--hov)}
+.tabs a.on{color:var(--bg);background:var(--ink)}
+.cnt{font-family:"Geist Mono",monospace;font-size:11.5px;padding:1px 7px;border-radius:9px;background:var(--card2);color:var(--mut);border:1px solid var(--line)}
+.tabs a.on .cnt{background:rgba(255,255,255,.16);color:inherit;border-color:transparent}
+.cnt.err{background:var(--bad-s);color:var(--bad);border-color:transparent}
+</style>
+<nav class="tabs"><div class="wrap" id="nav"></div></nav>
+
+<style>
+main.wrap{padding-bottom:24px}
+.tab[hidden]{display:none}
+.tab.anim>section{animation:rise .45s cubic-bezier(.2,.8,.2,1) backwards}
+.tab.anim>section:nth-child(2){animation-delay:.06s}.tab.anim>section:nth-child(3){animation-delay:.12s}.tab.anim>section:nth-child(4){animation-delay:.18s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+section{padding:34px 0 6px}
+.sh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h2{font-size:26px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.015em}
+.lede{color:var(--mut);font-size:14.5px;margin:4px 0 0;flex-basis:100%}
+h3{font-size:15px;margin:0 0 8px;font-weight:600}
+.sub{margin:28px 0 12px;display:flex;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--sh);transition:transform .18s,box-shadow .18s,border-color .18s}
+a.card,.card.lift{color:inherit;text-decoration:none}
+a.card:hover,.card.lift:hover{transform:translateY(-2px);box-shadow:var(--sh2);border-color:var(--line2)}
+.hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid var(--line2)}
+.p-must{background:var(--acc);border-color:var(--acc);color:#fff}.p-should{color:var(--ink)}.p-could{color:var(--mut);border-style:dashed}
+.p-high{background:var(--bad-s);color:var(--bad);border-color:transparent}.p-med{background:var(--doing-s);color:light-dark(#854d0e,#facc15);border-color:transparent}.p-low{color:var(--mut)}
+.p-open{background:var(--doing-s);color:light-dark(#854d0e,#facc15);border-color:transparent}.p-closed{color:var(--mut)}
+ul.ac{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}
+ul.ac li{font-size:14px;line-height:1.5;padding:8px 10px 8px 34px;position:relative;background:var(--card2);border-radius:10px}
+ul.ac li::before{content:"";position:absolute;left:11px;top:11px;width:13px;height:13px;border:1.6px solid var(--line2);border-radius:4px}
+.kw{font-family:"Geist Mono",monospace;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;margin-right:2px}
+.kw-WHEN,.kw-IF{background:var(--info-s);color:var(--info)}.kw-THEN,.kw-SHALL{background:var(--done-s);color:var(--done)}.kw-AND{background:var(--card);color:var(--mut);border:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px}
+.kpi{display:grid;gap:2px;padding:16px 18px}
+.kpi b{font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
+.kpi span{font-size:13.5px;color:var(--mut)}
+.kpi .ic{width:20px;height:20px;color:var(--mut);margin-bottom:6px}
+.gcard{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.gico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line)}
+.gcard p{margin:2px 0 0;font-size:16.5px;line-height:1.5}
+.lbl2{font-size:12.5px;color:var(--mut);font-weight:500}
+.nextup{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,var(--done-s),var(--card) 70%);border-color:color-mix(in srgb,var(--done) 30%,var(--line))}
+.nextup .ttl3{font-weight:600;font-size:16px}
+ul.ctx{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.ctx li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+ul.ctx li .ic{color:var(--mut);margin-top:3px}
+.scope li .ic{margin-top:3px}.scope .in .ic{color:var(--done)}.scope .out .ic{color:var(--mut)}.scope .out li{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:12.5px}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh)}
+.tbl tr:last-child td{border-bottom:0}.tbl tbody tr{transition:background .12s}.tbl tbody tr:hover{background:var(--hov)}
+.cov{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.tdot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:600 9.5px "Geist Mono",monospace;border:1.5px solid var(--line2);background:var(--card);color:var(--mut);cursor:pointer;padding:0;min-height:0}
+.tdot.done{background:var(--done);border-color:var(--done);color:#fff}.tdot.doing{background:var(--doing);border-color:var(--doing);color:#111}.tdot.blocked{background:var(--bad);border-color:var(--bad);color:#fff}
+.meter{height:6px;border-radius:4px;background:var(--card2);overflow:hidden;flex:1;min-width:60px}.meter i{display:block;height:100%;background:var(--done);border-radius:4px}
+.ent h3{display:flex;align-items:center;gap:8px;font-family:"Geist Mono",monospace;font-size:14.5px}
+.ent table td{padding:7px 4px;font-size:13.5px}.ent td:first-child{font-family:"Geist Mono",monospace;font-weight:500}
+.key{font:600 10px "Geist Mono",monospace;padding:1px 5px;border-radius:4px;margin-left:6px}
+.k-pk{background:var(--acc);color:#fff}.k-fk{background:var(--info-s);color:var(--info)}.k-uq{background:var(--card2);color:var(--mut);border:1px solid var(--line)}
+.meth{font:700 11px "Geist Mono",monospace;padding:3px 8px;border-radius:6px;margin-right:8px}
+.m-GET{background:var(--done-s);color:var(--done)}.m-POST{background:var(--info-s);color:var(--info)}.m-PUT,.m-PATCH{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.m-DELETE{background:var(--bad-s);color:var(--bad)}
+.api{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.api:last-child{border-bottom:0}.api .path{font-family:"Geist Mono",monospace;font-size:13.5px;overflow-wrap:anywhere}
+@media(max-width:700px){.api{grid-template-columns:1fr}}
+.apis{display:grid;gap:14px}
+.api2 .ah{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.api2 .path{font:500 14.5px "Geist Mono",monospace;overflow-wrap:anywhere;flex:1;min-width:200px}
+.acols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
+.acols>div{background:var(--card2);border-radius:12px;padding:12px 14px}
+.flist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px;font-size:13.5px}
+.flist li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.loc{margin-top:10px}.loc:first-of-type{margin-top:8px}
+.lt{display:inline-block;font:600 10.5px "Geist Mono",monospace;padding:2px 7px;border-radius:5px;background:var(--card);border:1px solid var(--line2);color:var(--mut)}
+.lt.warnl{color:light-dark(#b45309,#facc15);border-color:currentColor}
+.loc .flist{margin-top:6px}.flist .fn{font-weight:600}
+.flist .body{font-family:"Geist Mono",monospace;font-size:12.5px;overflow-wrap:anywhere;flex:1;min-width:0}
+.code{font:700 11.5px "Geist Mono",monospace;padding:2px 7px;border-radius:6px;flex:none}
+.c2{background:var(--done-s);color:var(--done)}.c3{background:var(--info-s);color:var(--info)}.c4{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.c5{background:var(--bad-s);color:var(--bad)}
+.errs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.errs .err{display:inline-flex;gap:6px;align-items:center;font:500 12.5px "Geist Mono",monospace;padding:4px 8px 4px 4px;border-radius:8px;border:1px solid var(--line)}
+.errs .err b{padding:1px 6px;border-radius:5px;font-size:11.5px}
+.anote{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--mut);margin-top:10px}.anote .ic{width:16px;height:16px;margin-top:2px}
+a.lk{color:inherit;text-decoration:none;border:1px solid var(--line2);background:var(--card)}a.lk:hover{border-color:var(--ink)}
+.adr .ch{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:15.5px}
+.adr .ch .ic{color:var(--done);margin-top:2px}
+.adr .rej{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--mut);margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.adr .rej s{text-decoration-color:color-mix(in srgb,var(--mut) 60%,transparent)}
+.callout{border-left:3px solid var(--acc);padding:12px 16px;background:var(--card);border-radius:0 14px 14px 0;box-shadow:var(--sh);max-width:80ch}
+.callout p{margin:0 0 6px}.callout p:last-child{margin:0}
+.risk{border-left:4px solid var(--line2)}.risk.high{border-left-color:var(--bad)}.risk.med{border-left-color:var(--doing)}
+.risk .fix{display:flex;gap:8px;margin-top:10px;font-size:14px;color:var(--mut)}.risk .fix .ic{color:var(--done);margin-top:2px}
+.tl{list-style:none;margin:0;padding:0 0 0 22px;position:relative}
+.tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tl li{position:relative;padding:0 0 18px 10px}
+.tl li::before{content:"";position:absolute;left:-20px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2.5px solid var(--line2)}
+.tl li.done::before{border-color:var(--done);background:var(--done)}.tl li.doing::before{border-color:var(--doing);background:var(--doing)}.tl li.blocked::before{border-color:var(--bad);background:var(--bad)}
+.tl .when{font:500 12.5px "Geist Mono",monospace;color:var(--mut)}
+.okpanel{display:flex;gap:18px;align-items:center;padding:22px;background:linear-gradient(135deg,var(--done-s),var(--card) 70%)}
+.okpanel .big{width:56px;height:56px;border-radius:18px;background:var(--done);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 10px 30px -10px var(--done)}
+.okpanel .big .ic{width:30px;height:30px;stroke-width:2.4}
+.reqlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rq{display:inline-flex;align-items:center;gap:6px;font:500 12.5px "Geist Mono",monospace;padding:4px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line)}
+.rq .ic{width:14px;height:14px;color:var(--done)}
+.issues{display:grid;gap:8px}
+.iss{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;text-align:left;width:100%;min-height:0}
+.iss .ic{flex:none}.iss.e .ic{color:var(--bad)}.iss.w .ic{color:light-dark(#b45309,#facc15)}
+.iss .ln{margin-left:auto;font:500 12px "Geist Mono",monospace;color:var(--mut);white-space:nowrap}
+.flash{animation:flash 1.4s ease}
+#home.wrap{padding-bottom:24px}
+.foot{border-top:1px solid var(--line);margin-top:40px;padding-top:18px;padding-bottom:56px;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
+.foot b{color:var(--ink);font-weight:600}.foot .sep{opacity:.5}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.spc{text-align:left;display:grid;gap:10px;align-content:start;width:100%;min-height:0;height:auto;padding:18px;border-radius:18px;cursor:pointer;font-size:14px}
+.spc:hover{transform:translateY(-3px);box-shadow:var(--sh2);border-color:var(--line2)}
+.spc[hidden]{display:none}
+.spc .ttl4{font-size:18px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.spc .gl{color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+.spc .ft{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mut);padding-top:10px;border-top:1px dashed var(--line)}
+.spc .ft span{display:inline-flex;gap:5px;align-items:center}.spc .ft .ic{width:14px;height:14px}
+.mbar{display:flex;height:8px;border-radius:5px;background:var(--card2);overflow:hidden;flex:1}
+.mbar i{display:block;height:100%}.mbar i.done{background:var(--done)}.mbar i.doing{background:var(--doing)}.mbar i.blocked{background:var(--bad)}
+.prow{display:flex;gap:10px;align-items:center}
+.gs-draft{color:var(--mut);border-style:dashed}.gs-review{background:var(--info-s);color:var(--info);border-color:transparent}.gs-ready{background:color-mix(in srgb,#7c3aed 14%,var(--card));color:light-dark(#6d28d9,#c4b5fd);border-color:transparent}
+.gs-doing{background:var(--doing-s);color:light-dark(#854d0e,#facc15);border-color:transparent}.gs-closing{color:var(--done);border-color:var(--done)}.gs-done{background:var(--done-s);color:var(--done);border-color:transparent}
+details.grp>summary{list-style:none;cursor:pointer}details.grp>summary::-webkit-details-marker{display:none}details.grp>summary h2::after{content:"Hiện";font-size:12.5px;font-weight:500;color:var(--mut);margin-left:6px}details.grp[open]>summary h2::after{content:"Ẩn"}
+.ss-draft{color:var(--mut);border-style:dashed}.ss-review{background:var(--info-s);color:var(--info);border-color:transparent}.ss-approved{background:color-mix(in srgb,#7c3aed 14%,var(--card));color:light-dark(#6d28d9,#c4b5fd);border-color:transparent}
+.ss-doing{background:var(--doing-s);color:light-dark(#854d0e,#facc15);border-color:transparent}.ss-done{background:var(--done-s);color:var(--done);border-color:transparent}
+.lvp{font-family:"Geist Mono",monospace}
+.grp{margin-top:30px}.grp>h2{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:14px}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:24px}
+.md h3{font-size:17px;margin:22px 0 8px}.md h3:first-child{margin-top:0}.md ul,.md ol{padding-left:20px;margin:6px 0}.md li{margin:4px 0}.md p{margin:6px 0}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--acc)}}
+</style>
+<input id="dirIn" type="file" webkitdirectory multiple hidden><input id="fileIn" type="file" accept=".aspec,.txt" hidden>
+<main id="main" class="wrap"></main>
+<div id="home" class="wrap" hidden></div>
+<footer class="wrap"><div class="foot" id="foot"></div></footer>
+
+<style>
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.phc{cursor:pointer;text-align:left;display:grid;gap:8px;padding:14px 16px;min-height:0;border-radius:16px;font-size:14px;box-shadow:var(--sh)}
+.phc.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),var(--sh2)}
+.phc .top{display:flex;align-items:center;gap:8px}.phc .top b{font-size:15px}.phc .num{margin-left:auto;font:600 13px "Geist Mono",monospace}
+.filt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.srch{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:var(--card);width:min(100%,320px)}
+.srch input{border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:0 12px;border-radius:17px;font-size:13.5px;max-width:100%}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.board{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:10px;display:grid;gap:8px;align-content:start}
+.colh{display:flex;align-items:center;gap:8px;padding:4px 6px 6px;font-weight:600;font-size:14px}
+.colh .cc{margin-left:auto}
+.tc{width:100%;text-align:left;display:grid;gap:6px;padding:12px 12px 12px 14px;border-radius:14px;min-height:0;height:auto;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 2px rgba(15,18,22,.05);position:relative;overflow:hidden}
+.tc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line2)}
+.tc.done::before{background:var(--done)}.tc.doing::before{background:var(--doing)}.tc.blocked::before{background:var(--bad)}
+.tc:hover{transform:translateY(-2px);box-shadow:var(--sh2);border-color:var(--line2)}
+.tc[hidden]{display:none}
+.tc .r{display:flex;align-items:center;gap:8px}
+.tc .tt{font-size:14.5px;line-height:1.4;font-weight:500}
+.tc .mt{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);align-items:center}
+.tc .mt span{display:inline-flex;align-items:center;gap:4px}.tc .mt .ic{width:14px;height:14px}
+.rdy{color:var(--done);font-weight:600}
+.sic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:none;border:1.6px solid var(--line2);color:var(--mut)}
+.sic .ic{width:12px;height:12px;stroke-width:2.6}
+.sic.done{background:var(--done);border-color:var(--done);color:#fff}.sic.doing{background:var(--doing);border-color:var(--doing);color:#111}.sic.blocked{background:var(--bad);border-color:var(--bad);color:#fff}
+.sic.doing{animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--doing) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.dod{display:flex;flex-wrap:wrap;gap:8px}
+.cmd{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-family:"Geist Mono",monospace;font-size:13px;max-width:100%}
+.cmd span{overflow-wrap:anywhere}
+.cmd button{min-height:30px;height:30px;padding:0 8px;border-radius:8px}
+</style>
+
+<style>
+.vw{position:relative;height:var(--vh,380px);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--sh)}
+.vw::before{content:"";position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.2px);background-size:22px 22px;pointer-events:none}
+.vw svg.vs{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.vw.panning svg.vs{cursor:grabbing}
+.vw.full{position:fixed;inset:12px;height:auto;z-index:60;box-shadow:0 0 0 100vmax rgba(10,12,15,.6),0 30px 80px rgba(0,0,0,.45);animation:pop .22s ease}
+.vtools{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);box-shadow:var(--sh)}
+.vtools button{min-height:34px;height:34px;width:34px;padding:0;justify-content:center;border:0;background:transparent;border-radius:8px}
+.vtools button:hover{background:var(--hov)}
+.vtools button.txt{width:auto;padding:0 10px;font-size:13px}
+.vhint{position:absolute;left:14px;bottom:10px;right:14px;font-size:12px;color:var(--mut);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlab{position:absolute;left:14px;top:14px;z-index:2;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center}
+.vs .e{fill:none;stroke:var(--edge);stroke-width:1.6;transition:opacity .18s,stroke .18s}
+.vs .e.fd{stroke:color-mix(in srgb,var(--done) 55%,var(--edge))}
+.vs.hl .e{opacity:.12}.vs.hl .e.on{opacity:1;stroke:var(--ink);stroke-width:2.2;stroke-dasharray:7 6;animation:flow .7s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-13}}
+.vs .nd{cursor:pointer;transition:opacity .18s}
+.vs.hl .nd{opacity:.28}.vs.hl .nd.on{opacity:1}
+.vs.enter .nd{animation:nin .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 35ms)}
+.vs.enter .e{animation:fadein .6s ease both;animation-delay:.25s}
+@keyframes nin{from{opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes fadein{from{opacity:0}}
+.vs .nb{fill:var(--card);stroke:var(--line2);stroke-width:1.2}
+.vs .nd:hover .nb,.vs .nd.on .nb{stroke:var(--ink)}
+.vs .sbar{fill:var(--line2)}.vs .s-done .sbar{fill:var(--done)}.vs .s-doing .sbar{fill:var(--doing)}.vs .s-blocked .sbar{fill:var(--bad)}
+.vs .s-done .nb{fill:color-mix(in srgb,var(--done) 7%,var(--card))}.vs .s-doing .nb{fill:color-mix(in srgb,var(--doing) 12%,var(--card));stroke:var(--doing)}
+.vs .sc{fill:var(--card);stroke:var(--line2);stroke-width:1.6}
+.vs .s-done .sc{fill:var(--done);stroke:var(--done)}.vs .s-doing .sc{fill:var(--doing);stroke:var(--doing)}.vs .s-blocked .sc{fill:var(--bad);stroke:var(--bad)}
+.vs .si{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.vs .s-doing .si{stroke:#111}
+.vs .halo{fill:none;stroke:var(--doing);stroke-width:2;opacity:0}.vs .s-doing .halo{animation:halo 2s ease-out infinite}
+@keyframes halo{0%{opacity:.7;r:9px}100%{opacity:0;r:17px}}
+.vs text{font-family:Geist,system-ui,sans-serif;fill:var(--ink);pointer-events:none}
+.vs .t-id{font:600 11.5px "Geist Mono",monospace;fill:var(--ink)}.vs .t-ph{font:500 11px "Geist Mono",monospace;fill:var(--mut)}
+.vs .t-tt{font-size:13px;font-weight:500}.vs .t-sub{font-size:11.5px;fill:var(--mut)}
+.vs .band{fill:color-mix(in srgb,var(--ink) 3.5%,transparent);stroke:var(--line);stroke-dasharray:4 5}
+.vs .band.b1{fill:color-mix(in srgb,var(--info) 4%,transparent)}
+.vs .t-band{font:600 12px "Geist Mono",monospace;fill:var(--mut)}.vs .t-bandn{font-size:12.5px;fill:var(--mut)}
+.vs .pbx{fill:var(--card);stroke:var(--line2);stroke-width:1.2}
+.vs .sp.on .pbx{stroke:var(--ink);stroke-width:1.8}
+.vs .life{stroke-width:1.5;stroke-dasharray:5 6;opacity:.55}
+.vs .rbg{fill:transparent;transition:fill .12s}.vs .srow:hover .rbg,.vs .srow.on .rbg{fill:var(--hov)}
+.vs .msg{font-size:13px;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.vs .srow:hover .msg{stroke:var(--hov)}
+.vs .ml{stroke:var(--ink);stroke-width:1.5;fill:none}.vs .srow:hover .ml{stroke-width:2.4}
+.vs .numc{fill:var(--ink)}.vs .numt{fill:var(--card);font:700 11px "Geist Mono",monospace}
+.vs .srow:hover .numc{fill:var(--acc)}
+</style>
+
+<style>
+#ed{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--card);border-left:1px solid var(--line);z-index:50;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+#ed.on{transform:none;visibility:visible}
+#ed .eh{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+#ed .eh span{margin-right:auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ed .eh button{min-height:36px;padding:0 10px}
+#src{flex:1;width:100%;border:0;resize:none;padding:16px;background:var(--card);color:var(--ink);font-size:13.5px;line-height:1.6;tab-size:2;white-space:pre;outline:none}
+#ed .ef{padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+@media(min-width:1180px){body.edon{padding-right:560px}}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:0;width:min(780px,94vw);max-height:90vh;box-shadow:0 40px 100px -20px rgba(0,0,0,.45);overflow:auto;overflow-x:hidden}
+dialog[open]{animation:pop .24s cubic-bezier(.2,.8,.2,1)}
+dialog::backdrop{background:rgba(10,12,15,.5);backdrop-filter:blur(3px)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);z-index:2}
+.db{padding:18px 20px 22px}
+.q{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
+.q input{width:20px;height:20px;margin-top:2px;accent-color:#ff5a1f;flex:none}
+.lvpick{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+.lvpick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+pre{background:var(--card2);border:1px solid var(--line);padding:12px 14px;border-radius:12px;font-size:12.5px;overflow-x:auto;margin:8px 0}
+ol.steps{padding-left:20px;margin:0}ol.steps li{margin:6px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:80;box-shadow:var(--sh2);display:flex;gap:8px;align-items:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+dialog.task{width:min(980px,96vw)}
+.th{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ttl{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 16px;font-weight:700;letter-spacing:-.015em;overflow-wrap:anywhere}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:var(--card2);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;border-radius:10px;min-height:36px}
+.seg button:hover{background:var(--card)}
+.seg .on.todo{background:var(--ink);color:var(--bg)}.seg .on.doing{background:var(--doing);color:#111}.seg .on.done{background:var(--done);color:#fff}.seg .on.blocked{background:var(--bad);color:#fff}
+.confirm{margin-top:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--card2);display:grid;gap:10px;animation:rise .22s ease both}
+.confirm.done{background:var(--done-s);border-color:transparent}.confirm.blocked{background:var(--bad-s);border-color:transparent}.confirm.doing{background:var(--doing-s);border-color:transparent}
+.confirm .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.confirm .go.done{background:var(--done);border-color:var(--done);color:#fff}.confirm .go.doing{background:var(--doing);border-color:var(--doing);color:#111}.confirm .go.blocked{background:var(--bad);border-color:var(--bad);color:#fff}.confirm .go.todo{background:var(--ink);color:var(--bg)}
+.tcols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;margin-top:20px}
+@media(max-width:760px){.tcols{grid-template-columns:minmax(0,1fr)}}
+.blk{margin-bottom:20px}.blk>h3{font-size:12.5px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.blk>h3 .ic{width:15px;height:15px}
+ol.stp{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:8px}
+ol.stp li{counter-increment:s;position:relative;padding:8px 10px 8px 40px;background:var(--card2);border-radius:10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+ol.stp li::before{content:counter(s);position:absolute;left:10px;top:8px;width:20px;height:20px;border-radius:6px;background:var(--ink);color:var(--bg);font:600 11px "Geist Mono",monospace;display:grid;place-items:center}
+.files{display:grid;gap:6px}
+.file{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--card2);font-family:"Geist Mono",monospace;font-size:12.5px;overflow-wrap:anywhere;word-break:break-all}
+.file .ic{width:15px;height:15px;color:var(--mut)}.file .dir{color:var(--mut)}.file b{font-weight:600}
+.sym{font:600 11.5px "Geist Mono",monospace;padding:1px 6px;border-radius:5px;background:var(--info-s);color:var(--info);white-space:nowrap;word-break:normal}
+.lnk{display:flex;flex-direction:column;gap:6px}
+.lk{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:40px;height:auto;padding:6px 10px;border-radius:10px}
+.lk .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:13.5px}
+.tfoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:16px;border-top:1px solid var(--line)}
+.tfoot button:disabled{opacity:.35;cursor:default}
+</style>
+
+<aside id="ed" aria-label="Soạn nguồn">
+  <div class="eh"><span id="edName">Nguồn .aspec</span><button id="bCopy" title="Copy toàn bộ nguồn"><svg class="ic" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button><button id="bDl" title="Tải file .aspec">Tải về</button><button id="bFmt" title="Đặt updated = hôm nay">Hôm nay</button><button id="bClose" aria-label="Đóng">✕</button></div>
+  <textarea id="src" spellcheck="false" aria-label="Nguồn spec"></textarea>
+  <div class="ef" id="edInfo">Sửa trực tiếp — trang tự cập nhật.</div>
+</aside>
+<dialog id="dNew"><div class="dh"><h2 style="font-size:20px">Tạo spec mới</h2><button data-close>Đóng</button></div>
+<div class="db">
+  <p class="mut sm" style="margin-top:0">Trả lời 5 câu để chọn cấp. Cấp quyết định mục nào bắt buộc — việc nhỏ viết ít, việc lớn viết đủ.</p>
+  <div id="qs"></div><div class="lvpick" id="lvs"></div><p id="lvWhy" class="sm"></p>
+  <button class="pri" id="bMake">Tạo mẫu cấp này</button> <span class="mut sm">(thay nội dung đang soạn)</span>
+</div></dialog>
+<dialog id="dStd" class="task"><div class="dh"><div class="seg" role="tablist"><button data-std="hum" class="on todo">Quy trình &amp; cú pháp</button><button data-std="agt">Skill cho agent</button></div><button data-close>Đóng</button></div><div class="db" id="stdBody"></div><div class="db" id="agtBody" hidden></div></dialog>
+<dialog id="dTask" class="task"><div class="dh"><div class="th" id="tHead"></div><button data-close>Đóng</button></div><div class="db" id="tBody"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>/*__CORE__*/</script>
+<script>
+{
+const A = window.ASpec;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\b(WHEN|THEN|AND|IF|SHALL)\b/g, '<span class="kw kw-$1">$1</span>');
+const P_ = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  dot: '<circle cx="12" cy="12" r="3"/>', file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>', why: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
+  zin: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/>', zout: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5"/>',
+  fit: '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>', full: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', shrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  reset: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  alert: '<path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>', req: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3-6 3V5a1 1 0 0 1 1-1z"/>', log: '<path d="M12 8v4l3 3"/><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>', shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>', q: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>', box: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>'
+};
+const ic = (n, c) => `<svg class="ic${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${P_[n] || ''}</svg>`;
+const ST_VI = { todo: 'Chưa làm', doing: 'Đang làm', done: 'Xong', blocked: 'Bị chặn' }, ST_IC = { todo: 'dot', doing: 'clock', done: 'check', blocked: 'lock' };
+const sic = (st) => `<span class="sic ${esc(st || 'todo')}">${ic(ST_IC[st] || 'dot')}</span>`;
+const LV_VI = { S: 'S · Nhỏ', M: 'M · Vừa', L: 'L · Lớn', XL: 'XL · Rất lớn' };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const EXAMPLES = /*__EXAMPLES__*/[];
+const AGENT_MD = /*__AGENTMD__*/'';
+const SKILL_FILES = /*__SKILLFILES__*/[];
+const EX_VER = (() => { let h = 5381; const t = EXAMPLES.map((e) => e.name + e.text).join('\n'); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h >>> 0); })();
+const EX_NAME = 'Bộ ví dụ iTracker';
+const TABS = [['tong-quan', 'Tổng quan'], ['yeu-cau', 'Yêu cầu'], ['thiet-ke', 'Thiết kế'], ['cong-viec', 'Công việc'], ['theo-doi', 'Rủi ro & nhật ký'], ['kiem-tra', 'Kiểm tra']];
+const ta = $('#src');
+let doc, fileHandle = null, lastMod = 0, fileName = '', curTab = 'tong-quan', specKey = 'x', fph = '', tq = '', curTask = null, pendSt = null;
+let col = null, cur = -1, view = 'spec', dirName = '', lq = '', llv = '';
+const VW = {}, VIEWS = {};
+const toast = (m, i) => { const t = $('#toast'); t.innerHTML = (i ? ic(i) : '') + esc(m); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2000); };
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+function render() {
+  doc = A.parse(ta.value);
+  const issues = A.lint(doc, { archived: !!(col && col[cur] && isArch(col[cur].name)) }), s = A.stats(doc), m = doc.meta, tasks = A.rows(doc, 'tasks'), phases = A.rows(doc, 'phases');
+  const errs = issues.filter((x) => x.sev === 'err').length, warns = issues.length - errs;
+  const g = doc.sec.goal || { kv: {}, items: [] }, nx = A.next(doc), nxs = new Set(nx.map((t) => t.id));
+  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+  specKey = m.id || 'x';
+  document.body.classList.remove('nos');
+  // ---------- hero ----------
+  $('#hero').innerHTML = `<div class="hgrid"><div>
+      <div class="chipsl">${col ? `<a class="hpill" href="#danh-sach">${ic('left')}Tất cả spec · ${col.length}</a>` : ''}<span class="hpill mono">${esc(m.id || 'chưa có id')}</span><span class="hpill lv">${esc(LV_VI[doc.level] || doc.level)}</span>${m.status ? `<span class="hpill">${esc(m.status)}</span>` : ''}
+        ${m.owner ? `<span>${esc(m.owner)}</span>` : ''}${m.updated ? `<span>· cập nhật ${esc(m.updated)}</span>` : ''}
+        <a href="#kiem-tra" class="hpill ${errs ? 'err' : 'ok'}">${ic(errs ? 'alert' : 'check')}${errs ? errs + ' lỗi' : 'Hợp chuẩn'}${warns ? ' · ' + warns + ' cảnh báo' : ''}</a></div>
+      <h1>${esc(m.title || 'Chưa có tiêu đề')}</h1>${g.kv.outcome ? `<p class="out">${fmt(g.kv.outcome)}</p>` : ''}</div>
+    ${tasks.length ? `<div class="ringw">${ring(s)}<div class="rc"><b>${pct}%</b><span>${s.done}/${s.total} task xong</span></div></div>` : ''}</div>
+    ${tasks.length ? pbar(tasks, phases) : ''}`;
+  // ---------- sections ----------
+  const T = {}; TABS.forEach((t) => { T[t[0]] = []; });
+  const sec = (tab, title, lede, body) => { if (body) T[tab].push(`<section><div class="sh"><h2>${title}</h2>${lede ? `<p class="lede">${lede}</p>` : ''}</div>${body}</section>`); };
+  const reqs = A.rows(doc, 'reqs'), nfr = A.rows(doc, 'nfr'), qs = A.rows(doc, 'questions'), risks = A.rows(doc, 'risks');
+  const openQ = qs.filter((q) => q.st !== 'closed').length, hiR = risks.filter((r) => r.lvl === 'high').length;
+  // Overview
+  const kp = [['yeu-cau', 'req', reqs.length, 'Yêu cầu'], ['cong-viec', 'list', s.done + '/' + s.total, 'Task xong'], ['theo-doi', 'q', openQ, 'Câu hỏi mở'], ['theo-doi', 'shield', hiR, 'Rủi ro cao'], ['kiem-tra', errs ? 'alert' : 'check', errs + warns, errs ? 'Lỗi cần sửa' : 'Vấn đề tiêu chuẩn']];
+  let ov = `<div class="kpis">${kp.map((k) => `<a class="card kpi" href="#${k[0]}">${ic(k[1])}<b data-n="${esc(k[2])}">${esc(k[2])}</b><span>${k[3]}</span></a>`).join('')}</div>`;
+  if (nx.length && s.done < s.total) ov += `<div class="card nextup" style="margin-top:14px"><span class="gico" style="background:var(--done);border-color:var(--done);color:#fff">${ic('play')}</span>
+      <div style="flex:1;min-width:200px"><div class="lbl2">Tiếp theo nên làm</div><div class="ttl3">${esc(nx[0].id)} · ${fmt(nx[0].title)}</div>${nx.length > 1 ? `<div class="sm mut">Cũng sẵn sàng: ${nx.slice(1, 4).map((t) => esc(t.id)).join(', ')}</div>` : ''}</div>
+      <button class="pri" data-open="${esc(nx[0].id)}">Xem chi tiết ${ic('right')}</button></div>`;
+  if (g.kv.why || g.kv.outcome || g.items.length) ov += `<div class="two" style="margin-top:14px">${g.kv.why ? `<div class="card gcard"><span class="gico">${ic('why')}</span><div><div class="lbl2">Vì sao làm</div><p>${fmt(g.kv.why)}</p></div></div>` : ''}
+      ${g.kv.outcome ? `<div class="card gcard"><span class="gico">${ic('target')}</span><div><div class="lbl2">Kết quả mong muốn</div><p>${fmt(g.kv.outcome)}</p></div></div>` : ''}${g.items.map((i) => `<div class="card">${fmt(i.text)}</div>`).join('')}</div>`;
+  sec('tong-quan', 'Tổng quan', '', ov);
+  const ctx = doc.sec.context, sc = doc.sec.scope;
+  let cx = '';
+  if (ctx) cx += `<div class="card"><h3>Bối cảnh & ràng buộc</h3><ul class="ctx">${ctx.items.map((i) => `<li>${ic('dot')}<span>${fmt(i.text)}</span></li>`).join('')}${Object.entries(ctx.kv).map(([k, v]) => `<li>${ic('link')}<span><span class="mut">${esc(k)}:</span> ${fmt(v)}</span></li>`).join('')}</ul></div>`;
+  if (sc) cx += `<div class="two scope" style="margin-top:14px"><div class="card in"><h3>Trong phạm vi</h3><ul class="ctx">${sc.items.filter((i) => i.k === 'in').map((i) => `<li>${ic('check')}<span>${fmt(i.text)}</span></li>`).join('') || '<li class="mut">–</li>'}</ul></div>
+      <div class="card out"><h3>Ngoài phạm vi</h3><ul class="ctx">${sc.items.filter((i) => i.k !== 'in').map((i) => `<li>${ic('x')}<span>${fmt(i.text)}</span></li>`).join('') || '<li>–</li>'}</ul></div></div>`;
+  sec('tong-quan', 'Bối cảnh & phạm vi', '', cx);
+  // Requirements
+  const tdots = (ts) => `<span class="dots">${ts.map((t) => `<button class="tdot ${esc(t.st || 'todo')}" data-open="${esc(t.id)}" title="${esc(t.id + ' · ' + t.title + ' · ' + (ST_VI[t.st] || 'Chưa làm'))}">${esc(t.id.replace(/^T/, ''))}</button>`).join('')}</span>`;
+  if (reqs.length) sec('yeu-cau', 'Yêu cầu', '', `<div class="grid">${reqs.map((r) => {
+    const ac = r.sub.filter((x) => x.k === '>'), notes = r.sub.filter((x) => x.k !== '>'), ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
+    return `<div class="card" id="x-${esc(r.id)}"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || '')}</span></div>
+      <div style="font-weight:600;font-size:16px;line-height:1.4">${fmt(r.text)}</div>${ac.length ? `<ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul>` : ''}
+      ${notes.map((x) => `<div class="mut sm" style="margin-top:6px">${fmt(x.text)}</div>`).join('')}
+      ${tasks.length ? `<div class="cov">${ts.length ? `${tdots(ts)}<span class="meter"><i style="width:${(d / ts.length) * 100}%"></i></span><span class="sm mono">${d}/${ts.length}</span>` : `<span class="sm" style="color:var(--bad)">${ic('alert')} Chưa có task thực hiện</span>`}</div>` : ''}</div>`; }).join('')}</div>`);
+  if (nfr.length) sec('yeu-cau', 'Yêu cầu phi chức năng', '', `<div class="tbl"><table><thead><tr><th>ID</th><th>Loại</th><th>Yêu cầu</th></tr></thead><tbody>${nfr.map((r) => `<tr id="x-${esc(r.id)}"><td><span class="id">${esc(r.id)}</span></td><td>${esc(r.kind)}</td><td>${fmt(r.text)}</td></tr>`).join('')}</tbody></table></div>`);
+  // Design
+  const dsn = doc.sec.design, comps = A.rows(doc, 'components'), data = A.rows(doc, 'data'), api = A.rows(doc, 'api'), flows = A.rows(doc, 'flow'), dec = A.rows(doc, 'decisions');
+  if (dsn) sec('thiet-ke', 'Hướng tiếp cận', '', `<div class="callout">${Object.entries(dsn.kv).map(([k, v]) => `<p>${k === 'overview' ? '' : `<span class="mut">${esc(k)}:</span> `}${fmt(v)}</p>`).join('')}${dsn.items.map((i) => `<p>${fmt(i.text)}</p>`).join('')}</div>`);
+  if (comps.length) sec('thiet-ke', 'Thành phần', '',
+    viewer('comp', 'graph', { kind: 'comp', nodes: comps.map((c) => ({ id: c.id, label: c.name, sub: c.role, deps: comps.filter((o) => A.list(o.deps).includes(c.id)).map((o) => o.id), st: 'comp' })) }));
+  if (data.length) sec('thiet-ke', 'Dữ liệu', '', `<div class="grid">${data.map((d) => `<div class="card ent"><h3>${ic('box')}${esc(d.entity)}</h3><table><tbody>${d.fields.split(/,(?![^(]*\))/).map((f) => {
+    const p = f.trim().split(/\s+/), flags = p.slice(1), keys = flags.filter((x) => /^(pk|fk|uniq|unique)$/i.test(x)), rest = flags.filter((x) => !/^(pk|fk|uniq|unique)$/i.test(x));
+    return `<tr><td>${esc(p[0])}${keys.map((k) => `<span class="key k-${k.toLowerCase().startsWith('u') ? 'uq' : k.toLowerCase()}">${esc(k.toUpperCase().replace('UNIQUE', 'UQ').replace('UNIQ', 'UQ'))}</span>`).join('')}</td><td class="mut">${esc(rest.join(' '))}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}</div>`);
+  if (api.length) sec('thiet-ke', 'Giao diện / API', '', `<div class="apis">${api.map(apiCard).join('')}</div>`);
+  if (flows.length) sec('thiet-ke', 'Luồng xử lý', '', flows.map((f, i) => `<div style="margin-bottom:14px">${viewer('flow' + i, 'seq', { name: f.name, steps: f.steps })}</div>`).join(''));
+  if (dec.length) sec('thiet-ke', 'Quyết định thiết kế', '', `<div class="grid">${dec.map((d) => `<div class="card adr" id="x-${esc(d.id)}"><div class="hd"><span class="id">${esc(d.id)}</span></div>
+    <div class="ch">${ic('check')}<span>${fmt(d.choice)}</span></div><div class="sm" style="margin:8px 0 0 28px">${fmt(d.why)}</div>${d.alt ? `<div class="rej">${ic('x')}<span>Đã loại: <s>${fmt(d.alt)}</s></span></div>` : ''}</div>`).join('')}</div>`);
+  // Work
+  let pl = '';
+  if (phases.length) pl += `<div class="phases">${phases.map((p) => { const pt = tasks.filter((t) => t.phase === p.id), d = pt.filter((t) => t.st === 'done').length;
+    return `<button class="card phc${fph === p.id ? ' on' : ''}" id="x-${esc(p.id)}" data-fph="${esc(p.id)}"><span class="top"><span class="id">${esc(p.id)}</span><b>${esc(p.name)}</b><span class="num">${d}/${pt.length}</span></span>
+      <span class="sm mut">${fmt(p.goal)}</span><span class="meter"><i style="width:${pt.length ? (d / pt.length) * 100 : 0}%"></i></span></button>`; }).join('')}</div>`;
+  if (tasks.length) {
+    pl += `<div class="filt"><div class="chips"><button class="chip${fph ? '' : ' on'}" data-fph="">Tất cả giai đoạn</button>${phases.map((p) => `<button class="chip${fph === p.id ? ' on' : ''}" data-fph="${esc(p.id)}">${esc(p.id)}</button>`).join('')}</div>
+      <label class="srch">${ic('zin')}<input id="tq" type="search" placeholder="Tìm task theo mã hoặc tên" value="${esc(tq)}" aria-label="Tìm task"></label></div>
+      <div class="board">${A.TASK_ST.map((st) => { const col = tasks.filter((t) => (A.TASK_ST.includes(t.st) ? t.st : 'todo') === st);
+      return `<div class="col" data-col="${st}"><div class="colh">${sic(st)}${ST_VI[st]}<span class="cnt cc">${col.length}</span></div>${col.map((t) => card(t, nxs)).join('')}<div class="mut sm nil" style="padding:6px 8px"${col.length ? ' hidden' : ''}>Không có task</div></div>`; }).join('')}</div>`;
+  }
+  sec('cong-viec', 'Công việc', '', pl);
+  if (tasks.length) sec('cong-viec', 'Đồ thị phụ thuộc', '',
+    viewer('tasks', 'graph', { kind: 'task', phases, nodes: tasks.map((t) => ({ id: t.id, label: t.title, deps: A.list(t.deps), st: t.st || 'todo', ph: t.phase })) }));
+  const vf = doc.sec.verify;
+  if (vf) sec('cong-viec', 'Định nghĩa hoàn thành', '', `<div class="card"><ul class="ac" style="margin:0">${vf.items.map((i) => `<li>${fmt(i.text)}</li>`).join('')}</ul></div>`);
+  // Trace
+  if (reqs.length && tasks.length) sec('yeu-cau', 'Truy vết', '', `<div class="tbl"><table><thead><tr><th>Yêu cầu</th><th>Mức</th><th>Tiêu chí</th><th>Task</th><th>Tiến độ</th></tr></thead><tbody>${reqs.concat(nfr).map((r) => {
+    const ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
+    return `<tr><td><span class="id">${esc(r.id)}</span> ${fmt(r.text)}</td><td>${esc(r.pri || r.kind || '')}</td><td class="mono">${r.sub.filter((x) => x.k === '>').length}</td><td>${ts.length ? tdots(ts) : '<span style="color:var(--bad)">chưa có</span>'}</td><td class="mono">${ts.length ? d + '/' + ts.length : '–'}</td></tr>`; }).join('')}</tbody></table></div>`);
+  // Risks & log
+  if (risks.length) sec('theo-doi', 'Rủi ro', '', `<div class="grid">${risks.map((r) => `<div class="card risk ${esc(r.lvl)}" id="x-${esc(r.id)}"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.lvl)}">${esc(r.lvl)}</span></div>
+    <div style="font-weight:600">${fmt(r.risk)}</div><div class="fix">${ic('shield')}<span>${fmt(r.fix)}</span></div></div>`).join('')}</div>`);
+  if (qs.length) sec('theo-doi', 'Câu hỏi', '', `<div class="grid">${qs.map((q) => `<div class="card" id="x-${esc(q.id)}"><div class="hd"><span class="id">${esc(q.id)}</span><span class="pill p-${esc(q.st)}">${q.st === 'closed' ? 'đã chốt' : 'đang mở'}</span><span class="mut sm" style="margin-left:auto">${esc(q.who)}</span></div>${fmt(q.q)}</div>`).join('')}</div>`);
+  const gl = A.rows(doc, 'glossary');
+  if (gl.length) sec('theo-doi', 'Thuật ngữ', '', `<div class="tbl"><table><tbody>${gl.map((r) => `<tr><td><b>${esc(r.term)}</b></td><td>${fmt(r.def)}</td></tr>`).join('')}</tbody></table></div>`);
+  const log = A.rows(doc, 'log');
+  if (log.length) sec('theo-doi', 'Nhật ký', '', `<div class="card"><ul class="tl">${log.slice().reverse().map((r) => `<li class="${esc(r.st)}"><div class="when">${esc(r.date)}${A.list(r.task).length ? ' · ' + A.list(r.task).map((x) => `<button class="tdot" style="width:auto;padding:0 6px;display:inline-grid" data-open="${esc(x)}">${esc(x)}</button>`).join(' ') : ''} · ${esc(r.st)}</div><div>${fmt(r.note)}</div></li>`).join('')}</ul></div>`);
+  const reqd = A.required(doc.level).map((x) => (x === 'design*' ? 'components | data | api' : x));
+  sec('kiem-tra', 'Kiểm tra theo tiêu chuẩn', '', (issues.length ? `<div class="issues">${issues.map((x) => `<button class="card iss ${x.sev === 'err' ? 'e' : 'w'}" data-line="${x.line == null ? '' : x.line}">${ic('alert')}<span>${esc(x.msg)}</span>${x.line != null ? `<span class="ln">dòng ${x.line + 1}</span>` : ''}</button>`).join('')}</div>`
+    : `<div class="card okpanel"><span class="big">${ic('check')}</span><div><div style="font-weight:700;font-size:19px">Spec đạt chuẩn cấp ${esc(doc.level)}</div><div class="mut">Đủ mọi mục bắt buộc, không có lỗi hay cảnh báo.</div></div></div>`)
+    + `<h3 class="sub">Mục bắt buộc của cấp ${esc(doc.level)}</h3><div class="reqlist">${reqd.map((x) => `<span class="rq">${ic('check')}[${esc(x)}]</span>`).join('')}</div>`);
+  // ---------- tabs ----------
+  const live = TABS.filter((t) => T[t[0]].length);
+  const cnt = { 'yeu-cau': reqs.length, 'cong-viec': s.total ? s.done + '/' + s.total : '', 'theo-doi': openQ ? openQ + ' mở' : '', 'kiem-tra': errs ? errs : warns || '' };
+  $('#main').innerHTML = live.map((t) => `<div class="tab" id="${t[0]}">${T[t[0]].join('')}</div>`).join('');
+  $('#nav').innerHTML = live.map((t) => `<a href="#${t[0]}">${t[1]}${cnt[t[0]] !== '' && cnt[t[0]] != null ? `<span class="cnt${t[0] === 'kiem-tra' && errs ? ' err' : ''}">${esc(cnt[t[0]])}</span>` : ''}</a>`).join('');
+  document.title = (m.id ? m.id + ' — ' : '') + 'ASPEC';
+  $('#edName').textContent = fileName || ((m.id || 'spec') + '.aspec');
+  $('#foot').innerHTML = `<b>ASPEC</b><span class="sep">·</span><span class="mono">${esc(fileName || ((m.id || 'spec') + '.aspec'))}</span>${m.updated ? `<span class="sep">·</span><span>cập nhật ${esc(m.updated)}</span>` : ''}${col ? `<span class="sep">·</span><a href="#danh-sach" style="color:inherit">Tất cả spec trong ${esc(dirName)}</a>` : ''}`;
+  showTab(curTab, false);
+  applyFilter();
+  if (curTask && $('#dTask').open) openTask(curTask);
+}
+
+function apiCard(a) {
+  const mm = a.sig.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.*)$/i), g = (k) => a.sub.filter((x) => x.k === k);
+  const req = g('<'), res = g('>'), errs = g('!').flatMap((x) => x.text.split(/\s*[·,;]\s*/)).filter(Boolean), notes = g('-'), refs = g('@');
+  const LOC = ['path', 'query', 'header', 'cookie', 'body'], LOC_VI = { path: 'Path', query: 'Query', header: 'Header', cookie: 'Cookie', body: 'Body', '?': 'Chưa rõ vị trí' };
+  const parseF = (t) => { const m = t.match(/^(?:(path|query|header|cookie|body)\s+)?([\w.\[\]{}-]+)\s*:\s*(.*)$/i); return m ? { loc: (m[1] || '?').toLowerCase(), n: m[2], d: m[3] } : { loc: '?', n: '', d: t }; };
+  const fields = req.map((x) => parseF(x.text)), locs = LOC.concat('?').filter((l) => fields.some((f) => f.loc === l));
+  const reqHtml = locs.map((l) => `<div class="loc"><span class="lt${l === '?' ? ' warnl' : ''}">${LOC_VI[l]}</span><ul class="flist">${fields.filter((f) => f.loc === l).map((f) => `<li>${f.n ? `<code class="fn">${esc(f.n)}</code>` : ''}<span>${fmt(f.d)}</span></li>`).join('')}</ul></div>`).join('');
+  const resp = (t) => { const m = t.match(/^(\d{3})\s+(.*)$/); return m ? `<li><span class="code c${m[1][0]}">${m[1]}</span><span class="body">${fmt(m[2])}</span></li>` : `<li><span class="body">${fmt(t)}</span></li>`; };
+  const body = req.length || res.length || errs.length || notes.length || refs.length;
+  return `<div class="card api2" id="x-api-${esc(a.line)}"><div class="ah"><div class="path">${mm ? `<span class="meth m-${mm[1].toUpperCase()}">${esc(mm[1].toUpperCase())}</span>${esc(mm[2])}` : esc(a.sig)}</div>
+      <div class="dots">${A.list(a.reqs).map((q) => `<a class="id" href="#x-${esc(q)}" style="text-decoration:none;color:inherit">${esc(q)}</a>`).join('')}</div></div>
+    ${a.io ? `<div class="sm mut" style="margin-top:4px">${fmt(a.io)}</div>` : ''}
+    ${body ? `<div class="acols">${req.length ? `<div><div class="lbl2">Request</div>${reqHtml}</div>` : ''}
+      ${res.length ? `<div><div class="lbl2">Response</div><ul class="flist">${res.map((x) => resp(x.text)).join('')}</ul></div>` : ''}</div>
+      ${errs.length ? `<div class="errs"><span class="lbl2">Lỗi</span>${errs.map((e) => { const m = e.match(/^(\d{3})\s+(.*)$/); return m ? `<span class="err"><b class="c${m[1][0]}">${m[1]}</b>${esc(m[2])}</span>` : `<span class="err">${esc(e)}</span>`; }).join('')}</div>` : ''}
+      ${notes.map((x) => `<div class="anote">${ic('shield')}<span>${fmt(x.text)}</span></div>`).join('')}${refs.map((x) => fileRow(x.text)).join('')}` : ''}</div>`;
+}
+function ring(s) {
+  const R = 58, C = 2 * Math.PI * R; let off = 0;
+  const arc = (n, cls) => { if (!n || !s.total) return ''; const l = (n / s.total) * C, out = `<circle class="rg ${cls} anim" r="${R}" cx="70" cy="70" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}"/>`; off += l; return out; };
+  return `<svg class="ring" viewBox="0 0 140 140" aria-hidden="true"><circle class="rg bgc" r="${R}" cx="70" cy="70"/>${arc(s.done, 'done')}${arc(s.doing, 'doing')}${arc(s.blocked, 'blocked')}</svg>`;
+}
+function pbar(tasks, ph) {
+  const groups = ph.map((p) => ({ id: p.id, name: p.name, ts: tasks.filter((t) => t.phase === p.id) }));
+  const rest = tasks.filter((t) => !ph.some((p) => p.id === t.phase)); if (rest.length) groups.push({ id: '', name: ph.length ? 'Khác' : 'Tất cả task', ts: rest });
+  return `<div class="pbar">${groups.filter((g) => g.ts.length).map((g, gi) => { const c = { done: 0, doing: 0, blocked: 0 }; g.ts.forEach((t) => { if (c[t.st] != null) c[t.st]++; }); const n = g.ts.length;
+    return `<a class="pg" href="#cong-viec" ${g.id ? `data-fph="${esc(g.id)}"` : ''} style="flex:${n} 1 0" title="${esc((g.id ? g.id + ' · ' : '') + g.name + ': ' + c.done + '/' + n + ' xong')}">
+      <span class="pt">${['done', 'doing', 'blocked'].map((k) => `<i class="${k}" style="width:${(c[k] / n) * 100}%;animation-delay:${gi * 0.08}s"></i>`).join('')}</span>
+      <span class="pl"><b>${esc(g.id || g.name)}</b> ${g.id ? esc(g.name) + ' · ' : ''}${c.done}/${n}</span></a>`; }).join('')}</div>`;
+}
+function card(t, nxs) {
+  const tm = Object.fromEntries(A.rows(doc, 'tasks').map((x) => [x.id, x])), wait = A.list(t.deps).filter((d) => tm[d] && tm[d].st !== 'done');
+  const f = t.sub.filter((x) => x.k === '@').length, st = t.sub.filter((x) => x.k === '-').length;
+  const flag = t.st === 'done' || t.st === 'doing' ? '' : t.st === 'blocked' ? '<span style="color:var(--bad)">bị chặn</span>' : nxs.has(t.id) ? `<span class="rdy">${ic('play')}sẵn sàng</span>` : wait.length ? `<span>${ic('lock')}chờ ${wait.map(esc).join(', ')}</span>` : '';
+  return `<button class="tc ${esc(t.st)}" id="x-${esc(t.id)}" data-open="${esc(t.id)}" data-ph="${esc(t.phase)}" data-q="${esc((t.id + ' ' + t.title).toLowerCase())}">
+    <span class="r">${sic(t.st)}<span class="id">${esc(t.id)}</span>${t.phase && t.phase !== '-' ? `<span class="mut sm mono">${esc(t.phase)}</span>` : ''}</span>
+    <span class="tt">${fmt(t.title)}</span><span class="mt">${flag}${st ? `<span>${ic('list')}${st} bước</span>` : ''}${f ? `<span>${ic('file')}${f} file</span>` : ''}</span></button>`;
+}
+function applyFilter() {
+  const q = tq.trim().toLowerCase();
+  document.querySelectorAll('.board .col').forEach((col) => { let n = 0;
+    col.querySelectorAll('.tc').forEach((c) => { const ok = (!fph || c.dataset.ph === fph) && (!q || c.dataset.q.includes(q)); c.hidden = !ok; if (ok) n++; });
+    col.querySelector('.cc').textContent = n; col.querySelector('.nil').hidden = n > 0; });
+  document.querySelectorAll('.chip[data-fph]').forEach((b) => b.classList.toggle('on', b.dataset.fph === fph));
+  document.querySelectorAll('.phc[data-fph]').forEach((b) => b.classList.toggle('on', b.dataset.fph === fph));
+}
+
+// ---------- task modal ----------
+function fileRow(t) {
+  const [path, sym] = t.split('#'), i = path.lastIndexOf('/');
+  return `<div class="file">${ic('file')}<span><span class="dir">${esc(path.slice(0, i + 1))}</span><b>${esc(path.slice(i + 1))}</b>${sym ? ` <span class="sym">${esc(sym)}</span>` : ''}</span></div>`;
+}
+function ctxBlock(id) {
+  const c = A.context(doc, id); if (!c) return '';
+  const items = [].concat(
+    c.apis.map((a) => { const mm = a.sig.match(/^(\w+)\s+(.*)$/); return `<a class="lk" href="#thiet-ke" data-api="${a.line}">${mm ? `<span class="meth m-${esc(mm[1].toUpperCase())}">${esc(mm[1].toUpperCase())}</span><span class="t mono">${esc(mm[2])}</span>` : `<span class="t">${esc(a.sig)}</span>`}</a>`; }),
+    c.decisions.map((d) => `<a class="lk" href="#x-${esc(d.id)}"><span class="id">${esc(d.id)}</span><span class="t">${esc(d.choice)}</span></a>`),
+    c.comps.map((x) => `<a class="lk" href="#thiet-ke"><span class="id">${esc(x.id)}</span><span class="t">${esc(x.name)} — ${esc(x.role)}</span></a>`),
+    c.data.map((x) => `<a class="lk" href="#thiet-ke">${ic('box')}<span class="t mono">${esc(x.entity)}</span></a>`),
+    c.risks.map((x) => `<a class="lk" href="#x-${esc(x.id)}"><span class="pill p-${esc(x.lvl)}">${esc(x.id)}</span><span class="t">${esc(x.risk)}</span></a>`));
+  return items.length ? `<div class="blk"><h3>${ic('link')}Ngữ cảnh liên quan</h3><div class="lnk">${items.join('')}</div></div>` : '';
+}
+function openTask(id) {
+  const tasks = A.rows(doc, 'tasks'), t = tasks.find((x) => x.id === id); if (!t) return false;
+  if (curTask !== id) pendSt = null; curTask = id;
+  const tm = Object.fromEntries(tasks.map((x) => [x.id, x])), ready = new Set(A.next(doc).map((x) => x.id)), i = tasks.indexOf(t);
+  const reqs = A.rows(doc, 'reqs').concat(A.rows(doc, 'nfr')).filter((r) => A.list(t.reqs).includes(r.id));
+  const f = t.sub.filter((x) => x.k === '@'), st = t.sub.filter((x) => x.k === '-'), ac = t.sub.filter((x) => x.k === '>');
+  const unlock = tasks.filter((x) => A.list(x.deps).includes(t.id)), logs = A.rows(doc, 'log').filter((l) => A.list(l.task).includes(t.id));
+  const p = A.rows(doc, 'phases').find((x) => x.id === t.phase), s0 = A.TASK_ST.includes(t.st) ? t.st : 'todo';
+  const lk = (x) => tm[x] ? `<button class="lk" data-open="${esc(x)}">${sic(tm[x].st)}<span class="id">${esc(x)}</span><span class="t">${esc(tm[x].title)}</span></button>` : `<span class="id">${esc(x)}</span>`;
+  $('#tHead').innerHTML = `${sic(s0)}<span class="id">${esc(t.id)}</span>${p ? `<span class="mut sm">${esc(p.id)} · ${esc(p.name)}</span>` : ''}${ready.has(t.id) && s0 === 'todo' ? `<span class="pill" style="background:var(--done-s);color:var(--done);border-color:transparent">${ic('play')}sẵn sàng làm</span>` : ''}<span class="mut sm mono">${i + 1}/${tasks.length}</span>`;
+  $('#tBody').innerHTML = `<h2 class="ttl">${fmt(t.title)}</h2>
+    <div class="seg" role="group" aria-label="Trạng thái">${A.TASK_ST.map((x) => `<button data-setst="${x}" class="${s0 === x ? 'on ' + x : ''}" aria-pressed="${s0 === x}">${ic(ST_IC[x])}${ST_VI[x]}</button>`).join('')}</div>
+    ${pendSt && pendSt !== s0 ? `<div class="confirm ${pendSt}" role="alertdialog" aria-label="Xác nhận đổi trạng thái"><div>Đổi <b>${esc(t.id)}</b> từ <b>${ST_VI[s0]}</b> sang <b>${ST_VI[pendSt]}</b>?</div>
+      ${pendSt === 'done' && ac.length ? `<div class="sm">Chỉ chuyển sang Xong khi đã kiểm chứng đủ ${ac.length} tiêu chí của task.</div>` : ''}${pendSt === 'blocked' ? '<div class="sm">Nhớ ghi lý do vào [log] để người khác biết vì sao bị chặn.</div>' : ''}
+      <div class="acts"><button data-cf="0">Hủy</button><button class="go ${pendSt}" data-cf="1">${ic(ST_IC[pendSt])}Xác nhận: ${ST_VI[pendSt]}</button></div></div>` : ''}
+    <div class="tcols"><div>
+      ${ac.length ? `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul></div>` : `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><span class="sm" style="color:var(--bad)">Chưa có tiêu chí — thêm dòng "> ..." dưới task</span></div>`}
+      ${st.length ? `<div class="blk"><h3>${ic('list')}Các bước</h3><ol class="stp">${st.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ol></div>` : ''}
+      ${reqs.length ? `<div class="blk"><h3>${ic('req')}Đáp ứng yêu cầu</h3><div style="display:grid;gap:10px">${reqs.map((r) => `<div class="card" style="box-shadow:none;padding:12px 14px"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || r.kind || '')}</span></div><div style="font-weight:600">${fmt(r.text)}</div>${r.sub.filter((x) => x.k === '>').length ? `<ul class="ac">${r.sub.filter((x) => x.k === '>').map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>` : ''}
+    </div><div>
+      ${f.length ? `<div class="blk"><h3>${ic('file')}File sẽ sửa</h3><div class="files">${f.map((x) => fileRow(x.text)).join('')}</div></div>` : ''}
+      ${ctxBlock(t.id)}
+      <div class="blk"><h3>${ic('lock')}Cần xong trước</h3><div class="lnk">${A.list(t.deps).map(lk).join('') || '<span class="mut sm">Không phụ thuộc task nào</span>'}</div></div>
+      <div class="blk"><h3>${ic('unlock')}Mở khóa cho</h3><div class="lnk">${unlock.map((x) => lk(x.id)).join('') || '<span class="mut sm">Không có</span>'}</div></div>
+      ${logs.length ? `<div class="blk"><h3>${ic('log')}Nhật ký</h3><ul class="tl">${logs.map((l) => `<li class="${esc(l.st)}"><div class="when">${esc(l.date)} · ${esc(l.st)}</div><div class="sm">${fmt(l.note)}</div></li>`).join('')}</ul></div>` : ''}
+    </div></div>
+    <div class="tfoot"><button data-tnav="-1" ${i ? '' : 'disabled'}>${ic('left')}${i ? esc(tasks[i - 1].id) : ''}</button><button data-line="${t.line}">${ic('edit')}Sửa trong nguồn</button><button data-tnav="1" ${i < tasks.length - 1 ? '' : 'disabled'}>${i < tasks.length - 1 ? esc(tasks[i + 1].id) : ''}${ic('right')}</button></div>`;
+  const d = $('#dTask'); if (!d.open) d.showModal();
+  return true;
+}
+
+// ---------- viewers (graph + sequence) ----------
+function viewer(key, type, data) {
+  VW[key] = Object.assign({ type }, data);
+  let h;
+  if (type === 'graph') { VW[key].L = layout(data.nodes, data.kind === 'task' ? data.phases : null, data.kind); h = Math.min(600, Math.max(300, VW[key].L.height + (data.kind === 'task' && data.phases.length ? 170 : 120))); }
+  else { const ps = new Set(); data.steps.forEach((x) => { if (x.a) { ps.add(x.a); ps.add(x.b); } }); h = Math.min(640, Math.max(320, 150 + data.steps.length * 54 * 0.9)); }
+  return `<div class="vw" data-v="${key}" style="--vh:${Math.round(h)}px">${type === 'seq' ? `<div class="vlab">${ic('play')}${esc(data.name)}</div>` : ''}
+    <div class="vtools">${type === 'graph' ? `<button data-z="reset" title="Sắp xếp lại tự động" aria-label="Sắp xếp lại">${ic('reset')}</button>` : ''}<button data-z="out" title="Thu nhỏ" aria-label="Thu nhỏ">${ic('zout')}</button><button data-z="in" title="Phóng to" aria-label="Phóng to">${ic('zin')}</button><button data-z="fit" title="Vừa khung" aria-label="Vừa khung">${ic('fit')}</button><button data-z="full" title="Toàn màn hình" aria-label="Toàn màn hình">${ic('full')}</button></div>
+    <svg class="vs" role="img" aria-label="${type === 'seq' ? 'Sơ đồ tuần tự' : 'Đồ thị'}"><defs>
+      <marker id="ar-${key}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--edge)"/></marker>
+      <marker id="ad-${key}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="color-mix(in srgb,var(--done) 55%,var(--edge))"/></marker>
+      <marker id="ah-${key}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--ink)"/></marker>
+      <filter id="sh-${key}" x="-10%" y="-20%" width="120%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f1216" flood-opacity=".10"/></filter></defs><g class="gw"></g></svg>
+    <div class="vhint">${type === 'graph' ? (data.kind === 'comp' ? 'Mũi tên: thành phần gọi → thành phần được gọi · ' : '') + 'Kéo ô hoặc nền · Ctrl + lăn chuột để phóng to · bấm ô để mở' : 'Kéo để cuộn · Ctrl + lăn chuột để phóng to'}</div></div>`;
+}
+function initViewer(el) { const V = VW[el.dataset.v]; if (!V || el._init || !el.clientWidth) return; el._init = true; if (V.type === 'graph') initGraph(el, V); else initSeq(el, V); }
+function toggleFull(el, fit, force) {
+  const on = force == null ? !el.classList.contains('full') : force;
+  document.querySelectorAll('.vw.full').forEach((x) => { if (x !== el) { x.classList.remove('full'); const b = x.querySelector('[data-z="full"]'); if (b) b.innerHTML = ic('full'); } });
+  el.classList.toggle('full', on); document.body.classList.toggle('nos', on);
+  const b = el.querySelector('[data-z="full"]'); b.innerHTML = ic(on ? 'shrink' : 'full'); b.title = on ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình';
+  requestAnimationFrame(() => requestAnimationFrame(fit));
+}
+function pz(el, o) {
+  const svg = el.querySelector('svg.vs'), vk = specKey + el.dataset.v;
+  const v = VIEWS[vk] || (VIEWS[vk] = { x: 0, y: 0, w: 0, h: 0, user: false });
+  const set = () => svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+  const fit = () => { const b = o.bounds(), cw = el.clientWidth, ch = el.clientHeight, top = o.top || 58, aw = cw - 40, ah = ch - top - 34;
+    let s = Math.min(aw / b.w, ah / b.h, 1.15); if (o.minS) s = Math.max(s, Math.min(o.minS, 1));
+    v.w = cw / s; v.h = ch / s; v.x = b.x - (20 + Math.max(0, (aw - b.w * s) / 2)) / s; v.y = b.y - (top + Math.max(0, (ah - b.h * s) / 2)) / s; v.user = false; set(); };
+  const zoom = (f, cx, cy) => { const r = svg.getBoundingClientRect(), px = cx == null ? 0.5 : (cx - r.left) / r.width, py = cy == null ? 0.5 : (cy - r.top) / r.height;
+    const nw = Math.min(Math.max(v.w * f, 120), 14000), k = nw / v.w; v.x += (v.w - nw) * px; v.y += (v.h - v.h * k) * py; v.w = nw; v.h *= k; v.user = true; set(); };
+  let drag = null;
+  svg.addEventListener('pointerdown', (ev) => { if (ev.button) return; const id = o.nodeAt ? o.nodeAt(ev) : null, p = id ? o.pos(id) : null;
+    drag = { id, sx: ev.clientX, sy: ev.clientY, moved: false, ox: p ? p.x : v.x, oy: p ? p.y : v.y }; svg.setPointerCapture(ev.pointerId); if (!id) el.classList.add('panning'); });
+  svg.addEventListener('pointermove', (ev) => {
+    if (!drag) { if (o.hover) o.hover(ev); return; }
+    const ddx = ev.clientX - drag.sx, ddy = ev.clientY - drag.sy; if (Math.abs(ddx) + Math.abs(ddy) > 4) drag.moved = true; if (!drag.moved) return;
+    const dx = (ddx * v.w) / el.clientWidth, dy = (ddy * v.h) / el.clientHeight;
+    if (drag.id) o.move(drag.id, drag.ox + dx, drag.oy + dy); else { v.x = drag.ox - dx; v.y = drag.oy - dy; v.user = true; set(); } });
+  const end = () => { if (!drag) return; el.classList.remove('panning'); if (drag.id) o.up(drag.id, drag.moved); drag = null; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('pointerleave', () => { if (!drag && o.leave) o.leave(); });
+  svg.addEventListener('wheel', (ev) => { if (!(ev.ctrlKey || ev.metaKey) && !el.classList.contains('full')) return; ev.preventDefault(); zoom(ev.deltaY < 0 ? 1 / 1.12 : 1.12, ev.clientX, ev.clientY); }, { passive: false });
+  el.querySelector('.vtools').addEventListener('click', (ev) => { const b = ev.target.closest('[data-z]'); if (!b) return; const z = b.dataset.z;
+    if (z === 'in') zoom(1 / 1.25); else if (z === 'out') zoom(1.25); else if (z === 'fit') fit(); else if (z === 'full') toggleFull(el, fit); else if (z === 'reset' && o.reset) o.reset(); });
+  el._fit = fit;
+  if (!v.w || !v.user) fit(); else set();
+  return { fit, v };
+}
+// Layered layout fallback: phase columns, longest-path layers, dummy nodes, barycenter sweeps (keeps fewest crossings).
+function layout(nodes, phases, kind) {
+  const W = kind === 'task' ? 224 : 206, H = kind === 'task' ? 66 : 60, GX = 64, GY = 18, DH = 10;
+  const map = {}; nodes.forEach((n) => { map[n.id] = n; });
+  const depth = {}, vis = new Set(), base = {};
+  const dep = (id) => { if (depth[id] != null) return depth[id]; if (vis.has(id)) return 0; vis.add(id);
+    const ds = map[id].deps.filter((d) => map[d] && d !== id); const v = Math.max(base[map[id].ph] || 0, ds.length ? 1 + Math.max(...ds.map(dep)) : 0); vis.delete(id); return (depth[id] = v); };
+  if (phases && phases.length) { let cur = 0; phases.forEach((p) => { base[p.id] = cur; const ns = nodes.filter((n) => n.ph === p.id); ns.forEach((n) => dep(n.id)); if (ns.length) cur = Math.max(cur, ...ns.map((n) => depth[n.id])) + 1; }); }
+  nodes.forEach((n) => dep(n.id));
+  let layers = []; const V = {}, edges = []; let k = 0;
+  const put = (v) => { (layers[v.layer] = layers[v.layer] || []).push(v); V[v.id] = v; };
+  nodes.forEach((n) => put({ id: n.id, layer: depth[n.id] }));
+  nodes.forEach((n) => n.deps.forEach((d) => { if (!map[d] || d === n.id) return; const a = depth[d], b = depth[n.id];
+    if (b <= a) { edges.push({ from: d, to: n.id, back: true }); return; }
+    const chain = [d]; for (let l = a + 1; l < b; l++) { const id = '~' + k++; put({ id, layer: l, dummy: true }); chain.push(id); } chain.push(n.id); edges.push({ from: d, to: n.id, chain }); }));
+  for (let i = 0; i < layers.length; i++) layers[i] = layers[i] || [];
+  const up = {}, down = {}; Object.keys(V).forEach((i) => { up[i] = []; down[i] = []; });
+  edges.forEach((e) => { if (e.back) return; for (let i = 0; i < e.chain.length - 1; i++) { down[e.chain[i]].push(e.chain[i + 1]); up[e.chain[i + 1]].push(e.chain[i]); } });
+  const idx = () => layers.forEach((l) => l.forEach((v, i) => { v.o = i; }));
+  const cross = () => { let c = 0; for (let i = 0; i < layers.length - 1; i++) { const es = []; layers[i].forEach((u) => down[u.id].forEach((w) => es.push([u.o, V[w].o])));
+    for (let a = 0; a < es.length; a++) for (let b = a + 1; b < es.length; b++) if ((es[a][0] - es[b][0]) * (es[a][1] - es[b][1]) < 0) c++; } return c; };
+  idx(); let best = cross(), snap = layers.map((l) => l.slice());
+  for (let it = 0; it < 24 && best > 0; it++) { const dn = it % 2 === 0, nb = dn ? up : down, order = layers.map((_, i) => i); if (!dn) order.reverse();
+    order.slice(1).forEach((i) => { const l = layers[i], bc = new Map(l.map((v) => [v, nb[v.id].length ? nb[v.id].reduce((s, x) => s + V[x].o, 0) / nb[v.id].length : v.o])); l.sort((x, y) => bc.get(x) - bc.get(y) || x.o - y.o); l.forEach((v, j) => { v.o = j; }); });
+    const c = cross(); if (c < best) { best = c; snap = layers.map((l) => l.slice()); } }
+  layers = snap; idx();
+  const hOf = (v) => (v.dummy ? DH : H), hs = layers.map((l) => l.reduce((s, v) => s + hOf(v) + GY, 0) - GY), maxH = Math.max(...hs, H);
+  layers.forEach((l, i) => { let y = (maxH - hs[i]) / 2; l.forEach((v) => { v.x = i * (W + GX); v.y = y; y += hOf(v) + GY; }); });
+  return { V, edges, W, H, DH, height: maxH };
+}
+const LIBS = { elk: { ok: () => window.ELK, src: ['vendor/elk.bundled.js', 'https://cdn.jsdelivr.net/npm/elkjs@0.9.3/lib/elk.bundled.js'] } };
+const libP = {};
+function loadLib(name) {
+  if (libP[name]) return libP[name]; const L = LIBS[name];
+  return (libP[name] = new Promise((res, rej) => { if (L.ok()) return res(); let k = 0;
+    const next = () => { if (k >= L.src.length) return rej(new Error('lib ' + name)); const sc = document.createElement('script'); sc.src = L.src[k++];
+      sc.onload = () => (L.ok() ? res() : next()); sc.onerror = () => { sc.remove(); next(); }; document.head.appendChild(sc); };
+    next(); }));
+}
+function initGraph(el, G) {
+  const key = el.dataset.v, svg = el.querySelector('svg.vs'), gw = svg.querySelector('.gw'), L = G.L, W = L.W, H = L.H, task = G.kind === 'task';
+  const saveKey = 'aspec.pos.' + specKey + '.' + key, ids = new Set(G.nodes.map((n) => n.id)), stOf = Object.fromEntries(G.nodes.map((n) => [n.id, n.st]));
+  let saved = {}; try { saved = JSON.parse(store.get(saveKey) || '{}'); } catch (e) {}
+  const P = {}; Object.values(L.V).forEach((v) => { P[v.id] = saved[v.id] && !v.dummy ? { x: saved[v.id][0], y: saved[v.id][1] } : { x: v.x, y: v.y }; });
+  const E = []; G.nodes.forEach((n) => n.deps.forEach((d) => { if (ids.has(d) && d !== n.id) E.push({ from: d, to: n.id, k: d + '>' + n.id }); }));
+  const nbr = {}; E.forEach((e) => { (nbr[e.from] = nbr[e.from] || new Set()).add(e.to); (nbr[e.to] = nbr[e.to] || new Set()).add(e.from); });
+  const phs = task ? (G.phases || []) : [], phIdx = Object.fromEntries(phs.map((p, i) => [p.id, i]));
+  let mode = 'builtin', routes = {}, hov = null, first = true; const free = new Set(Object.keys(saved));
+  const rpath = (pts) => { let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1], l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1);
+      if (!l1 || !l2) { d += ` L${x1},${y1}`; continue; } const r = Math.min(10, l1 / 2, l2 / 2);
+      d += ` L${x1 - ((x1 - x0) / l1) * r},${y1 - ((y1 - y0) / l1) * r} Q${x1},${y1} ${x1 + ((x2 - x1) / l2) * r},${y1 + ((y2 - y1) / l2) * r}`; }
+    const z = pts[pts.length - 1]; return d + ` L${z[0]},${z[1]}`; };
+  const elbow = (a, b) => { const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x - 2, y2 = b.y + H / 2;
+    if (x2 > x1 + 28) { const mx = (x1 + x2) / 2; return rpath([[x1, y1], [mx, y1], [mx, y2], [x2, y2]]); }
+    const my = Math.abs(y2 - y1) > H ? (y1 + y2) / 2 : Math.max(a.y, b.y) + H + 22; return rpath([[x1, y1], [x1 + 18, y1], [x1 + 18, my], [x2 - 18, my], [x2 - 18, y2], [x2, y2]]); };
+  const bez = (ed) => { const a = P[ed.from], b = P[ed.to], pts = [[a.x + W, a.y + H / 2]];
+    ed.chain.slice(1, -1).forEach((d) => { const q = P[d]; pts.push([q.x, q.y + L.DH / 2], [q.x + W, q.y + L.DH / 2]); }); pts.push([b.x - 2, b.y + H / 2]);
+    let d = `M${pts[0][0]},${pts[0][1]}`; for (let j = 1; j < pts.length; j++) { const [x0, y0] = pts[j - 1], [x1, y1] = pts[j]; if (j % 2 === 0) { d += ` L${x1},${y1}`; continue; } const dx = Math.max(28, Math.abs(x1 - x0) / 2); d += ` C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`; } return d; };
+  const bands = () => { if (!phs.length) return []; const ys = G.nodes.map((n) => P[n.id].y), y0 = Math.min(...ys) - 52, y1 = Math.max(...ys) + H + 22;
+    const out = phs.map((p) => { const ns = G.nodes.filter((n) => n.ph === p.id); if (!ns.length) return null; const xs = ns.map((n) => P[n.id].x); return { p, x0: Math.min(...xs) - 22, x1: Math.max(...xs) + W + 22, y0, y1 }; }).filter(Boolean);
+    for (let i = 1; i < out.length; i++) if (out[i].x0 < out[i - 1].x1) return []; return out; };
+  const icon = { done: '<path class="si" d="M-4 0.5l2.6 2.6L4.2-3"/>', doing: '<path class="si" d="M0-3.6V0l2.4 1.6"/>', blocked: '<path class="si" d="M-3.4-3.4l6.8 6.8M3.4-3.4l-6.8 6.8"/>', todo: '' };
+  const draw = () => {
+    let b = '', e = '', n = '';
+    bands().forEach((bd, i) => { b += `<rect class="band b${i % 2}" x="${bd.x0}" y="${bd.y0}" width="${bd.x1 - bd.x0}" height="${bd.y1 - bd.y0}" rx="18"/><text class="t-band" x="${bd.x0 + 16}" y="${bd.y0 + 26}">${esc(bd.p.id)}</text><text class="t-bandn" x="${bd.x0 + 16 + (bd.p.id.length * 8) + 8}" y="${bd.y0 + 26}">${esc(short(bd.p.name, 26))}</text>`; });
+    E.forEach((ed) => { let d;
+      if (free.has(ed.from) || free.has(ed.to)) d = elbow(P[ed.from], P[ed.to]);
+      else if (mode === 'elk' && routes[ed.k]) d = rpath(routes[ed.k]);
+      else { const be = L.edges.find((x) => x.from === ed.from && x.to === ed.to); d = be && !be.back ? bez(be) : elbow(P[ed.from], P[ed.to]); }
+      const on = hov && (ed.from === hov || ed.to === hov), fd = task && stOf[ed.from] === 'done';
+      e += `<path class="e${fd ? ' fd' : ''}${on ? ' on' : ''}" d="${d}" marker-end="url(#${on ? 'ah' : fd ? 'ad' : 'ar'}-${key})"/>`; });
+    G.nodes.forEach((nd, i) => { const p = P[nd.id], st = nd.st, on = hov && (nd.id === hov || (nbr[hov] && nbr[hov].has(nd.id)));
+      if (task) n += `<g class="nd s-${esc(st)}${on ? ' on' : ''}" data-id="${esc(nd.id)}" transform="translate(${p.x},${p.y})" style="--i:${i}"><title>${esc(nd.id + ' · ' + nd.label)}</title>
+        <rect class="nb" width="${W}" height="${H}" rx="14" filter="url(#sh-${key})"/><rect class="sbar" x="0" y="12" width="4" height="${H - 24}" rx="2"/>
+        <g transform="translate(24,22)"><circle class="halo" r="9"/><circle class="sc" r="9"/>${icon[st] || ''}</g>
+        <text class="t-id" x="42" y="26">${esc(nd.id)}</text>${nd.ph && nd.ph !== '-' ? `<text class="t-ph" x="${W - 14}" y="26" text-anchor="end">${esc(nd.ph)}</text>` : ''}
+        <text class="t-tt" x="16" y="${H - 16}">${esc(short(nd.label, 30))}</text></g>`;
+      else n += `<g class="nd${on ? ' on' : ''}" data-id="${esc(nd.id)}" transform="translate(${p.x},${p.y})" style="--i:${i}"><title>${esc(nd.id + ' · ' + nd.label + (nd.sub ? ' — ' + nd.sub : ''))}</title>
+        <rect class="nb" width="${W}" height="${H}" rx="14" filter="url(#sh-${key})"/><rect x="12" y="14" width="30" height="30" rx="9" fill="var(--card2)" stroke="var(--line2)"/><text class="t-id" x="27" y="33" text-anchor="middle" style="font-size:10.5px">${esc(nd.id)}</text>
+        <text class="t-tt" x="54" y="27">${esc(short(nd.label, 22))}</text><text class="t-sub" x="54" y="44">${esc(short(nd.sub || '', 28))}</text></g>`; });
+    gw.innerHTML = b + e + n; svg.classList.toggle('hl', !!hov);
+    if (first) { first = false; svg.classList.add('enter'); setTimeout(() => svg.classList.remove('enter'), 1400); }
+  };
+  const bounds = () => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; G.nodes.forEach((n) => { const p = P[n.id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + W); y1 = Math.max(y1, p.y + H); });
+    const bd = bands(); if (bd.length) { x0 = Math.min(x0, bd[0].x0); x1 = Math.max(x1, bd[bd.length - 1].x1); y0 = bd[0].y0; y1 = bd[0].y1; } return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+  const save = () => { const o = {}; free.forEach((id) => { if (P[id]) o[id] = [Math.round(P[id].x), Math.round(P[id].y)]; }); store.set(saveKey, JSON.stringify(o)); };
+  const runElk = () => loadLib('elk').then(() => {
+    const part = phs.length && G.nodes.every((n) => phIdx[n.ph] != null) && E.every((e) => phIdx[map0[e.from].ph] <= phIdx[map0[e.to].ph]);
+    return new window.ELK().layout({ id: 'root', layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL', 'elk.layered.spacing.nodeNodeBetweenLayers': part ? '96' : '72',
+      'elk.spacing.nodeNode': '22', 'elk.spacing.edgeNode': '16', 'elk.spacing.edgeEdge': '12', 'elk.layered.spacing.edgeNodeBetweenLayers': '16', 'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+      'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES', 'elk.partitioning.activate': part ? 'true' : 'false' },
+      children: G.nodes.map((n) => ({ id: n.id, width: W, height: H, layoutOptions: part ? { 'elk.partitioning.partition': String(phIdx[n.ph]) } : {} })),
+      edges: E.map((e, i) => ({ id: 'e' + i, sources: [e.from], targets: [e.to] })) }); })
+    .then((res) => { if (!svg.isConnected) return;
+      (res.children || []).forEach((c) => { if (!free.has(c.id)) P[c.id] = { x: c.x, y: c.y }; });
+      routes = {}; (res.edges || []).forEach((e, i) => { const s = e.sections && e.sections[0]; if (!s || !E[i]) return; routes[E[i].k] = [[s.startPoint.x, s.startPoint.y]].concat((s.bendPoints || []).map((p) => [p.x, p.y]), [[s.endPoint.x, s.endPoint.y]]); });
+      mode = 'elk'; el.dataset.engine = 'elk'; draw(); if (!api.v.user) api.fit(); })
+    .catch(() => { el.dataset.engine = 'builtin'; });
+  const map0 = Object.fromEntries(G.nodes.map((n) => [n.id, n]));
+  draw();
+  const api = pz(el, { bounds, minS: 0.74, top: phs.length ? 58 : 62,
+    nodeAt: (ev) => { const g = ev.target.closest && ev.target.closest('.nd'); return g ? g.dataset.id : null; }, pos: (id) => P[id],
+    move: (id, x, y) => { P[id] = { x, y }; free.add(id); hov = id; draw(); },
+    up: (id, moved) => { if (!moved) { if (!(task && openTask(id))) location.hash = 'x-' + id; } else save(); },
+    hover: (ev) => { const g = ev.target.closest && ev.target.closest('.nd'), id = g ? g.dataset.id : null; if (id !== hov) { hov = id; draw(); } },
+    leave: () => { if (hov) { hov = null; draw(); } },
+    reset: () => { free.clear(); store.set(saveKey, '{}'); Object.values(L.V).forEach((v) => { P[v.id] = { x: v.x, y: v.y }; }); first = true; draw(); api.fit(); if (mode === 'elk') runElk(); toast('Đã sắp xếp lại tự động', 'reset'); } });
+  el.dataset.engine = 'builtin'; runElk();
+}
+function initSeq(el, V) {
+  const svg = el.querySelector('svg.vs'), gw = svg.querySelector('.gw'), steps = V.steps;
+  const ps = []; steps.forEach((x) => [x.a, x.b].forEach((q) => q && !ps.includes(q) && ps.push(q)));
+  const PAL = ['#3b82f6', '#8b5cf6', '#14b8a6', '#f59e0b', '#ef4444', '#0ea5e9', '#ec4899', '#64748b'];
+  const CW = 196, HH = 48, RH = 58, pad = 10, cx = (p) => pad + ps.indexOf(p) * CW + CW / 2, w = pad * 2 + ps.length * CW, top = HH + 26, h = top + steps.length * RH + 14 + HH;
+  const box = (p, i, y) => `<g class="sp" data-p="${i}"><rect class="pbx" x="${cx(p) - 84}" y="${y}" width="168" height="${HH}" rx="14" filter="url(#sh-${el.dataset.v})"/><circle cx="${cx(p) - 64}" cy="${y + HH / 2}" r="5" fill="${PAL[i % PAL.length]}"/><text x="${cx(p) - 52}" y="${y + HH / 2 + 4.5}" style="font-size:13px;font-weight:600">${esc(short(p, 18))}</text><title>${esc(p)}</title></g>`;
+  let o = ps.map((p, i) => `<line class="life" x1="${cx(p)}" y1="${HH}" x2="${cx(p)}" y2="${h - HH}" stroke="${PAL[i % PAL.length]}"/>`).join('');
+  steps.forEach((s, i) => { const y = top + i * RH + RH / 2;
+    o += `<g class="srow" data-i="${i}" data-a="${s.a ? ps.indexOf(s.a) : -1}" data-b="${s.b ? ps.indexOf(s.b) : -1}"><rect class="rbg" x="0" y="${y - RH / 2}" width="${w}" height="${RH}" rx="10"/>`;
+    if (!s.a) { o += `<text class="msg" x="${pad + 14}" y="${y + 4}" fill="var(--mut)">${esc(s.msg)}</text></g>`; return; }
+    const x1 = cx(s.a), x2 = cx(s.b), bi = ps.indexOf(s.b);
+    o += `<rect x="${x2 - 5}" y="${y - 8}" width="10" height="26" rx="3" fill="${PAL[bi % PAL.length]}" opacity=".85"/>`;
+    if (s.a === s.b) o += `<path class="ml" d="M${x1 + 5},${y - 6} h34 a8 8 0 0 1 8 8 v4 a8 8 0 0 1 -8 8 h-30" marker-end="url(#ah-${el.dataset.v})"/><text class="msg" x="${x1 + 52}" y="${y + 6}">${esc(short(s.msg, 40))}<title>${esc(s.msg)}</title></text>`;
+    else { const dir = x2 > x1 ? 1 : -1, mid = (x1 + x2) / 2; o += `<line class="ml" x1="${x1 + dir * 13}" y1="${y}" x2="${x2 - dir * 7}" y2="${y}" marker-end="url(#ah-${el.dataset.v})"/>
+      <text class="msg" x="${mid}" y="${y - 9}" text-anchor="middle">${esc(short(s.msg, Math.max(18, Math.floor(Math.abs(x2 - x1) / 7.2))))}<title>${esc(s.msg)}</title></text>`; }
+    o += `<circle class="numc" cx="${x1}" cy="${y}" r="11"/><text class="numt" x="${x1}" y="${y + 3.8}" text-anchor="middle">${i + 1}</text></g>`; });
+  o += ps.map((p, i) => box(p, i, 0)).join('') + ps.map((p, i) => box(p, i, h - HH)).join('');
+  gw.innerHTML = o;
+  const hl = (row) => { gw.querySelectorAll('.srow.on').forEach((r) => r.classList.remove('on')); gw.querySelectorAll('.sp.on').forEach((r) => r.classList.remove('on'));
+    if (row) { row.classList.add('on'); [row.dataset.a, row.dataset.b].forEach((k) => gw.querySelectorAll(`.sp[data-p="${k}"]`).forEach((g) => g.classList.add('on'))); } };
+  pz(el, { bounds: () => ({ x: 0, y: 0, w, h }), minS: 0.9, top: 52, hover: (ev) => hl(ev.target.closest && ev.target.closest('.srow')), leave: () => hl(null) });
+}
+
+// ---------- tabs & routing ----------
+function showTab(t, animate) {
+  if (!document.getElementById(t) || !document.getElementById(t).classList.contains('tab')) t = (document.querySelector('.tab') || {}).id;
+  if (!t) return; const changed = curTab !== t; curTab = t;
+  document.querySelectorAll('.tab').forEach((el) => { el.hidden = el.id !== t; el.classList.toggle('anim', !!animate && el.id === t); });
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + t));
+  document.querySelectorAll('#' + t + ' .vw').forEach(initViewer);
+  if (animate && (changed || t === 'tong-quan')) countUp(document.getElementById(t));
+  const a = document.querySelector('#nav a.on'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('[data-n]').forEach((el) => { const m = String(el.dataset.n).match(/^(\d+)(.*)$/); if (!m) return; const to = +m[1], rest = m[2], t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e) + rest; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+}
+function route(first) {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (col && (h === 'danh-sach' || !h)) { if (view !== 'list' || first) showList(false); return; }
+  if (view === 'list' && col) { const ci = +store.get('aspec.cur.v5'); if (TABS.some((x) => x[0] === h) && col[ci]) { openSpec(ci, h); return; } showList(false); return; }
+  if (!h) return showTab(curTab, first);
+  if (TABS.some((x) => x[0] === h)) return showTab(h, true);
+  if (h.startsWith('x-') && openTask(h.slice(2))) return;
+  const el = document.getElementById(h); if (!el) return;
+  const tab = el.closest('.tab'); if (tab) showTab(tab.id, false);
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500);
+}
+addEventListener('hashchange', () => route(false));
+addEventListener('popstate', () => route(false));
+
+// ---------- editing ----------
+let timer, saveTimer;
+function changed(fromEditor) {
+  if (col && cur >= 0 && col[cur]) col[cur].text = ta.value;
+  persist();
+  const rr = () => (view === 'list' ? renderList() : render());
+  if (!fromEditor) rr(); else { clearTimeout(timer); timer = setTimeout(rr, 220); }
+  if (fileHandle && fileHandle.createWritable) { clearTimeout(saveTimer); saveTimer = setTimeout(writeBack, 600); }
+}
+async function writeBack() {
+  try { const w = await fileHandle.createWritable(); await w.write(ta.value); await w.close(); lastMod = (await fileHandle.getFile()).lastModified; $('#edInfo').textContent = 'Đã lưu vào ' + fileName; }
+  catch (e) { $('#edInfo').textContent = 'Không ghi được vào file (cần cấp quyền ghi).'; }
+}
+ta.addEventListener('input', () => changed(true));
+document.addEventListener('click', (ev) => {
+  const op = ev.target.closest('[data-open]'); if (op) { openTask(op.dataset.open); return; }
+  const al = ev.target.closest('#dTask a.lk'); if (al) { $('#dTask').close(); if (al.dataset.api) setTimeout(() => { const el = document.getElementById('x-api-' + al.dataset.api); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); } }, 80); }
+  const ss = ev.target.closest('[data-setst]'); if (ss && curTask) { pendSt = ss.dataset.setst; openTask(curTask); const c = $('#dTask .confirm .go'); if (c) c.focus(); return; }
+  const cf = ev.target.closest('[data-cf]');
+  if (cf && curTask) { const t = A.rows(doc, 'tasks').find((x) => x.id === curTask), to = pendSt; pendSt = null;
+    if (cf.dataset.cf === '1' && t && to && t.st !== to) { const was = doc.meta.status; ta.value = A.setTask(ta.value, t.id, to); changed(false); if (A.parse(ta.value).meta.status !== was) setTimeout(() => toast('Spec chuyển sang đang làm', 'play'), 2100); toast(t.id + ' → ' + ST_VI[to], ST_IC[to]); } else openTask(curTask); return; }
+  const tn = ev.target.closest('[data-tnav]'); if (tn && curTask) { const ts = A.rows(doc, 'tasks'), k = ts.findIndex((x) => x.id === curTask) + +tn.dataset.tnav; if (ts[k]) openTask(ts[k].id); return; }
+  const cp = ev.target.closest('[data-copy]'); if (cp) { navigator.clipboard.writeText(cp.dataset.copy).then(() => toast('Đã copy lệnh', 'copy'), () => toast('Không copy được')); return; }
+  const ln = ev.target.closest('[data-line]'); if (ln && ln.dataset.line !== '') { if ($('#dTask').open) $('#dTask').close(); gotoLine(+ln.dataset.line); return; }
+  const fp = ev.target.closest('[data-fph]'); if (fp) { fph = fp.dataset.fph; applyFilter(); if (fp.classList.contains('pg')) return; return; }
+  if (ev.target.closest('[data-close]')) ev.target.closest('dialog').close();
+});
+document.addEventListener('input', (ev) => { if (ev.target.id === 'tq') { tq = ev.target.value; applyFilter(); } });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { const f = document.querySelector('.vw.full'); if (f) { ev.preventDefault(); toggleFull(f, f._fit, false); return; } }
+  if (!$('#dTask').open || ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { const b = $('#dTask [data-tnav="' + (ev.key === 'ArrowRight' ? 1 : -1) + '"]'); if (b && !b.disabled) b.click(); }
+});
+$('#dTask').addEventListener('close', () => { curTask = null; pendSt = null; if (/^#x-/.test(location.hash)) { try { history.replaceState(null, '', '#' + curTab); } catch (e) {} } });
+function openEd(on) { $('#ed').classList.toggle('on', on); document.body.classList.toggle('edon', on); }
+function gotoLine(n) { openEd(true); const lines = ta.value.split('\n'); let s = 0; for (let i = 0; i < n; i++) s += lines[i].length + 1;
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(s, s + (lines[n] || '').length); ta.scrollTop = Math.max(0, n * 21.6 - 140); }, 120); }
+$('#bEd').onclick = () => { if (view === 'list') { toast('Chọn một spec trong danh sách để xem nguồn'); return; } openEd(!$('#ed').classList.contains('on')); };
+$('#bClose').onclick = () => openEd(false);
+$('#bFmt').onclick = () => { const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  ta.value = /^updated:.*$/m.test(ta.value) ? ta.value.replace(/^updated:.*$/m, 'updated: ' + t) : ta.value.replace(/^\[meta\]\s*$/m, '[meta]\nupdated: ' + t); changed(false); };
+$('#bCopy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); toast('Đã copy nguồn', 'copy'); } catch (e) { openEd(true); ta.select(); toast('Nhấn Ctrl/Cmd+C để copy'); } };
+$('#bDl').onclick = () => { if (window.top !== window) { $('#bCopy').click(); toast('Trong khung xem không tải được — đã copy nguồn', 'copy'); return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' })); a.download = fileName || ((doc.meta.id || 'spec') + '.aspec'); document.body.appendChild(a); a.click(); a.remove(); toast('Đang tải xuống'); } catch (e) { $('#bCopy').click(); } };
+const single = (name, text) => { cur = -1; view = 'spec'; try { history.pushState(null, '', '#tong-quan'); } catch (e) {} fileName = name; fileHandle = null; ta.value = text; curTab = 'tong-quan'; $('.tabs').hidden = false; $('#main').hidden = false; $('#home').hidden = true; changed(false); showTab('tong-quan', true); toast('Đã mở ' + name, 'file'); };
+$('#fileIn').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 2e6) { toast('File quá lớn để là một spec', 'alert'); return; } try { single(f.name, await f.text()); } catch (err) { toast('Không đọc được file ' + f.name, 'alert'); } };
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', async (e) => { e.preventDefault(); const fs = [...e.dataTransfer.files].filter((f) => /\.(aspec|txt)$/.test(f.name)); if (fs.length > 1) { setCol(await Promise.all(fs.map(async (f) => ({ name: f.name, text: await f.text() }))), 'File thả vào', null); showList(true); } else if (fs[0]) single(fs[0].name, await fs[0].text()); });
+$('#bEx').onclick = () => { setCol(EXAMPLES.map((e) => ({ name: e.name, text: e.text })), EX_NAME, null); showList(true); toast('Đã mở bộ spec ví dụ của iTracker', 'box'); };
+
+// ---------- collection (folder of specs) ----------
+function persist() {
+  if (col && !col.some((c) => c.handle)) { const j = JSON.stringify({ dirName, exv: dirName === EX_NAME ? EX_VER : '', items: col.map((c) => ({ name: c.name, text: c.text })) }); if (j.length < 500000) store.set('aspec.col.v5', j); store.set('aspec.mode.v5', 'col'); }
+  else if (col) store.set('aspec.mode.v5', 'dir');
+  if (!col) { store.set('aspec.src.v5', ta.value); store.set('aspec.mode.v5', 'one'); }
+  store.set('aspec.cur.v5', String(cur));
+}
+function setCol(items, name, dir) {
+  col = items.sort((a, b) => (a.name.includes('/') - b.name.includes('/')) || a.name.localeCompare(b.name)); dirName = name; cur = -1; fileHandle = null; curTask = null;
+  persist();
+}
+const GRP = [['review', 'Chờ duyệt'], ['ready', 'Sẵn sàng làm'], ['doing', 'Đang làm'], ['closing', 'Chờ đóng'], ['draft', 'Nháp'], ['done', 'Đã xong']];
+const GRP_VI = Object.fromEntries(GRP);
+const isArch = (n) => /(^|\/)archive\//.test(n || '');
+function showList(push) {
+  if (!col) return;
+  view = 'list'; cur = -1; fileHandle = null; persist();
+  if ($('#dTask').open) $('#dTask').close();
+  $('.tabs').hidden = true; $('#main').hidden = true; $('#home').hidden = false;
+  if (push && location.hash !== '#danh-sach') { try { history.pushState(null, '', '#danh-sach'); } catch (e) { location.hash = 'danh-sach'; } }
+  renderList(); scrollTo({ top: 0 });
+}
+function renderList() {
+  const it = col.map((c, i) => { const d = A.parse(c.text), s = A.stats(d), ar = isArch(c.name), is = A.lint(d, { archived: ar }), e = is.filter((x) => x.sev === 'err').length; return { i, c, d, s, e, w: is.length - e, g: A.group(d, ar) }; });
+  const tot = it.reduce((a, x) => ({ total: a.total + x.s.total, done: a.done + x.s.done, doing: a.doing + x.s.doing, blocked: a.blocked + x.s.blocked }), { total: 0, done: 0, doing: 0, blocked: 0 });
+  const errs = it.filter((x) => x.e).length, pct = tot.total ? Math.round((tot.done / tot.total) * 100) : 0;
+  const by = (g) => it.filter((x) => x.g === g);
+  $('#hero').innerHTML = `<div class="hgrid"><div><div class="chipsl"><span class="hpill">${ic('box')}${esc(dirName || 'Thư mục specs')}</span><span>${col.length} spec</span>${errs ? `<span class="hpill err">${ic('alert')}${errs} spec có lỗi chuẩn</span>` : `<span class="hpill ok">${ic('check')}Tất cả hợp chuẩn</span>`}</div>
+      <h1>Specs của dự án</h1><p class="out">${GRP.filter((g) => by(g[0]).length).map((g) => `${by(g[0]).length} ${g[1].toLowerCase()}`).join(' · ')}</p></div>
+    ${tot.total ? `<div class="ringw">${ring(tot)}<div class="rc"><b>${pct}%</b><span>${tot.done}/${tot.total} task xong</span></div></div>` : ''}</div>`;
+  const cardL = (x) => { const g = x.d.sec.goal ? x.d.sec.goal.kv : {}, n = x.s.total, w = (k) => (n ? (x.s[k] / n) * 100 : 0), path = x.c.name.includes('/') ? x.c.name.slice(0, x.c.name.lastIndexOf('/') + 1) : '';
+    return `<button class="card spc" data-spec="${x.i}" data-q="${esc(((x.d.meta.id || '') + ' ' + (x.d.meta.title || '') + ' ' + x.c.name).toLowerCase())}" data-lv="${esc(x.d.level)}">
+      <span class="hd" style="margin:0"><span class="id">${esc(x.d.meta.id || '?')}</span><span class="pill lvp">${esc(x.d.level)}</span><span class="pill gs-${x.g}">${GRP_VI[x.g]}</span>${x.s.blocked ? `<span class="pill p-high">${ic('lock')}${x.s.blocked} task bị chặn</span>` : ''}${x.e ? `<span class="pill p-high" style="margin-left:auto">${ic('alert')}${x.e} lỗi</span>` : ''}</span>
+      <span class="ttl4">${esc(x.d.meta.title || x.c.name)}</span>${g.outcome || g.why ? `<span class="gl">${fmt(g.outcome || g.why)}</span>` : ''}
+      ${n ? `<span class="prow"><span class="mbar"><i class="done" style="width:${w('done')}%"></i><i class="doing" style="width:${w('doing')}%"></i><i class="blocked" style="width:${w('blocked')}%"></i></span><span class="sm mono">${x.s.done}/${n}</span></span>` : ''}
+      <span class="ft">${x.d.meta.owner ? `<span>${esc(x.d.meta.owner)}</span>` : ''}${x.d.meta.updated ? `<span>${ic('clock')}${esc(x.d.meta.updated)}</span>` : ''}<span>${ic('file')}${esc(path)}${esc(x.c.name.slice(path.length))}</span></span></button>`; };
+  $('#home').innerHTML = (reopen ? `<div class="card banner"><span class="gico">${ic('box')}</span><div style="flex:1;min-width:200px"><b>Mở lại thư mục ${esc(reopen.name)}</b><div class="sm mut">Trình duyệt cần bạn cho phép lại một lần.</div></div><button class="pri" data-reopen>${ic('reset')}Mở lại</button></div>` : '') + `<div class="filt" style="margin-top:28px"><div class="chips"><button class="chip${llv ? '' : ' on'}" data-llv="">Mọi cấp</button>${A.LEVELS.map((l) => `<button class="chip${llv === l ? ' on' : ''}" data-llv="${l}">${LV_VI[l]}</button>`).join('')}</div>
+      <label class="srch">${ic('zin')}<input id="lq" type="search" placeholder="Tìm theo mã, tên hoặc file" value="${esc(lq)}" aria-label="Tìm spec"></label></div>
+    ${GRP.map((g) => { const xs = by(g[0]); if (!xs.length) return ''; const inner = `<div class="lgrid">${xs.map(cardL).join('')}</div>`;
+      return g[0] === 'done' ? `<details class="grp" data-grp="done"><summary><h2>${g[1]}<span class="cnt gc">${xs.length}</span></h2></summary>${inner}</details>` : `<div class="grp" data-grp="${g[0]}"><h2>${g[1]}<span class="cnt gc">${xs.length}</span></h2>${inner}</div>`; }).join('')}
+    ${col.some((c) => c.handle) ? `<p class="mut sm" style="margin-top:26px">${ic('reset')} Tự cập nhật khi file thay đổi.</p>` : `<p class="mut sm" style="margin-top:26px">Đây là bộ ví dụ. Bấm "Thư mục specs" để mở thư mục <code>specs/</code> của dự án.</p>`}`;
+  document.title = 'Specs — ASPEC'; $('#edName').textContent = 'Chọn một spec để xem nguồn';
+  $('#foot').innerHTML = `<b>ASPEC</b><span class="sep">·</span><span>${esc(dirName || 'Thư mục specs')}</span><span class="sep">·</span><span>${col.length} spec</span>`;
+  applyListFilter();
+}
+function applyListFilter() {
+  const q = lq.trim().toLowerCase();
+  document.querySelectorAll('#home details.grp').forEach((d) => { if (q || llv) d.open = true; });
+  document.querySelectorAll('#home .grp').forEach((g) => { let n = 0; g.querySelectorAll('.spc').forEach((c) => { const ok = (!llv || c.dataset.lv === llv) && (!q || c.dataset.q.includes(q)); c.hidden = !ok; if (ok) n++; }); g.hidden = !n; g.querySelector('.gc').textContent = n; });
+  document.querySelectorAll('[data-llv]').forEach((b) => b.classList.toggle('on', b.dataset.llv === llv));
+}
+function openSpec(i, tab) {
+  const c = col && col[i]; if (!c) return;
+  view = 'spec'; cur = i; ta.value = c.text; fileName = c.name; fileHandle = c.handle || null; curTask = null; fph = ''; tq = ''; curTab = tab || 'tong-quan';
+  $('.tabs').hidden = false; $('#main').hidden = false; $('#home').hidden = true; persist();
+  render(); try { history.pushState(null, '', '#' + curTab); } catch (e) {} showTab(curTab, true); scrollTo({ top: 0 });
+}
+const SKIP = new Set(['node_modules', 'target', 'build', 'dist', 'out', 'vendor', 'venv', '__pycache__']);
+async function readDir(dh, prefix, out, depth, seen = { n: 0 }) {
+  for await (const [name, h] of dh.entries()) {
+    if (++seen.n > 4000 || out.length >= 500) break;
+    if (h.kind === 'directory' && depth < 2 && !name.startsWith('.') && !SKIP.has(name)) await readDir(h, prefix + name + '/', out, depth + 1, seen);
+    else if (h.kind === 'file' && name.endsWith('.aspec')) { const f = await h.getFile(); if (f.size > 2e6) continue; out.push({ name: prefix + name, text: await f.text(), handle: h, mod: f.lastModified }); }
+  }
+  return out;
+}
+const idb = (mode, fn) => new Promise((res, rej) => { try { const r = indexedDB.open('aspec', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const t = r.result.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }; } catch (e) { rej(e); } });
+let reopen = null;
+async function loadDir(dh, quiet) {
+  const items = await readDir(dh, '', [], 0); reopen = null;
+  setCol(items, dh.name, dh); showList(!quiet); if (quiet) return;
+  toast(items.length ? 'Đã mở ' + items.length + ' spec trong ' + dh.name : 'Không thấy file .aspec nào trong ' + dh.name, 'box');
+  idb('readwrite', (s) => s.put(dh, 'dir')).catch(() => {});
+}
+$('#bDir').onclick = async () => {
+  if (TOP && window.showDirectoryPicker) { try { await loadDir(await window.showDirectoryPicker({ mode: 'readwrite' })); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  $('#dirIn').click();
+};
+$('#dirIn').onchange = async (e) => {
+  if (!e.target.files.length) return;
+  const fs = [...e.target.files].filter((f) => f.name.endsWith('.aspec') && f.size < 2e6 && !/(^|\/)(node_modules|\.git|target|build|dist)\//.test(f.webkitRelativePath || '')).slice(0, 500);
+  const root = (e.target.files[0].webkitRelativePath || '').split('/')[0];
+  const items = await Promise.all(fs.map(async (f) => ({ name: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name, text: await f.text() })));
+  setCol(items, root || 'specs', null); showList(true); toast(items.length ? 'Đã mở ' + items.length + ' spec (chỉ đọc)' : 'Không thấy file .aspec nào', 'box'); e.target.value = '';
+};
+// File System Access only works in a top-level page; inside a sandboxed frame it throws, so use plain inputs there.
+const TOP = (() => { try { return window.top === window; } catch (e) { return false; } })();
+const FSA = TOP && !!window.showOpenFilePicker;
+$('#bFile').onclick = async () => {
+  if (!FSA) { $('#fileIn').click(); return; }
+  try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'ASPEC', accept: { 'text/plain': ['.aspec', '.txt'] } }] }); const f = await h.getFile();
+    if (f.size > 2e6) { toast('File quá lớn để là một spec (' + Math.round(f.size / 1e6) + ' MB)', 'alert'); return; }
+    single(f.name, await f.text()); fileHandle = h; lastMod = f.lastModified; if (!col) idb('readwrite', (s) => s.put(h, 'file')).catch(() => {}); toast('Đã mở ' + f.name + ' — tự tải lại khi file thay đổi', 'file');
+  } catch (err) { if (err.name !== 'AbortError') $('#fileIn').click(); }
+};
+// Poll handles so edits made by an agent show up live.
+setInterval(async () => {
+  try {
+    if (col && col.some((c) => c.handle)) { let ch = false;
+      for (const c of col) { if (!c.handle) continue; const f = await c.handle.getFile(); if (f.lastModified > (c.mod || 0)) { c.mod = f.lastModified; const t = await f.text(); if (t !== c.text) { c.text = t; ch = true; if (col[cur] === c) { ta.value = t; if (view === 'spec') render(); toast(c.name + ' vừa được cập nhật', 'reset'); } } } }
+      if (ch && view === 'list') renderList();
+    }
+    if (fileHandle && cur < 0 && view === 'spec') { const f = await fileHandle.getFile(); if (f.lastModified > lastMod) { lastMod = f.lastModified; const t = await f.text(); if (t !== ta.value) { ta.value = t; render(); toast(fileName + ' vừa được cập nhật', 'reset'); } } }
+  } catch (e) {}
+}, 1600);
+document.addEventListener('click', (ev) => {
+  const sp = ev.target.closest('[data-spec]'); if (sp) { openSpec(+sp.dataset.spec); return; }
+  if (ev.target.closest('[data-reopen]') && reopen) { const dh = reopen; dh.requestPermission({ mode: 'readwrite' }).then((r) => { if (r === 'granted') loadDir(dh); else toast('Chưa được cho phép mở thư mục', 'alert'); }, () => toast('Không mở lại được thư mục', 'alert')); return; }
+  const lv = ev.target.closest('[data-llv]'); if (lv) { llv = lv.dataset.llv; applyListFilter(); return; }
+  const sd = ev.target.closest('[data-std]'); if (sd) { const a = sd.dataset.std === 'agt'; $('#stdBody').hidden = a; $('#agtBody').hidden = !a; document.querySelectorAll('[data-std]').forEach((b) => { b.classList.toggle('on', b === sd); b.classList.toggle('todo', b === sd); }); return; }
+});
+document.addEventListener('input', (ev) => { if (ev.target.id === 'lq') { lq = ev.target.value; applyListFilter(); } });
+function md(src) {
+  const out = []; let list = null, li = false, sub = false, code = null;
+  const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const closeSub = () => { if (sub) { out.push('</ul>'); sub = false; } };
+  const closeLi = () => { closeSub(); if (li) { out.push('</li>'); li = false; } };
+  const close = () => { closeLi(); if (list === 'table') out.push('</tbody></table></div>'); else if (list) out.push(`</${list}>`); list = null; };
+  src.split('\n').forEach((l) => {
+    if (/^\s*```/.test(l)) { if (code) { out.push(`<pre>${esc(code.join('\n'))}</pre>`); code = null; } else { if (!li) close(); code = []; } return; }
+    if (code) { code.push(l.replace(/^ {3}/, '')); return; }
+    let m;
+    if ((m = l.match(/^#{1,3}\s+(.*)$/))) { close(); out.push(`<h3>${inl(m[1])}</h3>`); return; }
+    if (list && (m = l.match(/^\s{2,}[-*]\s+(.*)$/))) { if (!sub) { out.push('<ul>'); sub = true; } out.push(`<li>${inl(m[1])}</li>`); return; }
+    if (list && li && (m = l.match(/^\s{2,}(\S.*)$/))) { closeSub(); out.push(`<div>${inl(m[1])}</div>`); return; }
+    if (/^\s*\|.*\|\s*$/.test(l)) { const cells = l.trim().slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) return;
+      if (list !== 'table') { close(); out.push('<div class="tbl" style="margin:8px 0"><table><thead><tr>' + cells.map((c) => `<th>${inl(c)}</th>`).join('') + '</tr></thead><tbody>'); list = 'table'; return; }
+      out.push('<tr>' + cells.map((c) => `<td>${inl(c)}</td>`).join('') + '</tr>'); return; }
+    if (list === 'table') { out.push('</tbody></table></div>'); list = null; }
+    const isUl = l.match(/^[-*]\s+(.*)$/), isOl = l.match(/^\d+\.\s+(.*)$/);
+    if (isUl || isOl) { const kind = isUl ? 'ul' : 'ol'; if (list !== kind) { close(); out.push(`<${kind}>`); list = kind; } else closeLi(); out.push(`<li>${inl((isUl || isOl)[1])}`); li = true; return; }
+    if (l.trim()) { close(); out.push(`<p>${inl(l)}</p>`); } else if (!list) close();
+  });
+  close(); return out.join('');
+}
+$('#agtBody').innerHTML = `<div class="card nextup" style="margin-bottom:18px"><span class="gico" style="background:var(--ink);border-color:var(--ink);color:var(--bg)">${ic('box')}</span>
+  <div style="flex:1;min-width:240px"><div class="ttl3">Cài skill <code>aspec</code></div><div class="sm mut">Gồm <code>SKILL.md</code>, <code>references/</code> (hướng dẫn từng bước) và <code>scripts/</code>. Giải nén vào <code>.claude/skills/</code> của repo để có <code>.claude/skills/aspec/</code>. Agent không hỗ trợ skill: dán SKILL.md vào AGENTS.md và giữ thư mục <code>scripts/</code> trong repo.</div></div>
+  <div class="chips"><button class="pri" data-dl-skill>${ic('box')}Tải skill (.zip)</button><button data-copy-agent>${ic('copy')}Copy SKILL.md</button></div></div><div class="md">${md(AGENT_MD.replace(/^---[\s\S]*?---\s*/, ''))}</div>
+  ${SKILL_FILES.filter((f) => f.name.includes('/references/')).map((f) => `<details class="card" style="margin-top:12px;box-shadow:none"><summary style="cursor:pointer;font-weight:600">${ic('file')} ${esc(f.name.replace('aspec/', ''))}</summary><div class="md" style="margin-top:12px">${md(f.text)}</div></details>`).join('')}`;
+// Minimal ZIP writer (stored, no compression) for the skill folder.
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
+  files.forEach((f) => { const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(38, 0, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length; });
+  const csz = cen.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  const all = parts.concat(cen, [new Uint8Array(e.buffer)]), out = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let p = 0; all.forEach((x) => { out.set(x, p); p += x.length; }); return out;
+}
+let DL = null;
+if (!TOP && window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { DL = d; }).catch(() => {});
+async function saveFile(name, bytes) {
+  if (TOP) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Đã tải ' + name, 'box'); return; }
+  if (!DL) { toast('Khung xem này không cho tải file — mở aspec.html trên máy để tải', 'alert'); return; }
+  try { await DL.save({ filename: name, data: bytes }); toast('Đã lưu ' + name, 'box'); }
+  catch (e) { const c = e && e.code; toast(c === 'declined' ? 'Đã hủy tải xuống' : c === 'rate_limited' ? 'Đang có một hộp tải xuống mở — thử lại sau' : c === 'host_unavailable' ? 'Ứng dụng này không lưu được file — mở trên trình duyệt máy tính' : 'Không tải được file ở đây', 'alert'); }
+}
+document.addEventListener('click', (ev) => { if (ev.target.closest('[data-dl-skill]')) saveFile('aspec-skill.zip', zip(SKILL_FILES)); });
+document.addEventListener('click', (ev) => { if (ev.target.closest('[data-copy-agent]')) navigator.clipboard.writeText(AGENT_MD).then(() => toast('Đã copy SKILL.md', 'copy'), () => toast('Không copy được — hãy bôi đen và copy')); });
+
+// ---------- new spec wizard & standard ----------
+const QS = [['Sửa hơn 3 file hoặc mất hơn nửa ngày?', 1], ['Thêm/đổi DB schema, API công khai hoặc kiến trúc?', 2], ['Ảnh hưởng nhiều module hoặc hệ thống bên ngoài?', 1],
+  ['Có rủi ro khó đảo ngược (dữ liệu, bảo mật, tiền)?', 2], ['Nhiều người/agent làm song song, hoặc kéo dài nhiều phiên/ngày?', 2]];
+const WHY = { S: 'Việc nhỏ: chỉ cần mục tiêu và task có cách kiểm chứng. Không cần duyệt trước.', M: 'Thêm bối cảnh, phạm vi và yêu cầu có tiêu chí chấp nhận. Duyệt yêu cầu trước khi làm.',
+  L: 'Thêm thiết kế, quyết định, rủi ro, giai đoạn; task có chi tiết. Duyệt yêu cầu và thiết kế trước khi làm.', XL: 'Thêm NFR, luồng, câu hỏi mở, nhật ký phiên. Duyệt cả kế hoạch; agent ghi log sau mỗi task.' };
+let pick = 'S';
+$('#qs').innerHTML = QS.map((q, i) => `<label class="q"><input type="checkbox" data-w="${q[1]}" id="q${i}"><span>${q[0]}</span></label>`).join('');
+function score() { const s = [...document.querySelectorAll('#qs input:checked')].reduce((a, c) => a + +c.dataset.w, 0); setLv(s === 0 ? 'S' : s <= 2 ? 'M' : s <= 5 ? 'L' : 'XL'); }
+function setLv(l) { pick = l; $('#lvs').innerHTML = A.LEVELS.map((x) => `<button data-lv="${x}" class="${x === l ? 'on' : ''}">${LV_VI[x]}</button>`).join(''); $('#lvWhy').textContent = WHY[l]; }
+$('#qs').onchange = score; $('#lvs').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (b) setLv(b.dataset.lv); };
+$('#bNew').onclick = () => { score(); $('#dNew').showModal(); };
+$('#bMake').onclick = () => { if (col) { const t = A.template(pick), id = 'NEW-' + String(col.length + 1).padStart(2, '0'); col.push({ name: id + '.aspec', text: t.replace(/^id: .*$/m, 'id: ' + id) }); openSpec(col.length - 1); $('#dNew').close(); openEd(true); toast('Đã thêm spec mới vào danh sách — nhớ tải về và lưu vào thư mục'); return; } ta.value = A.template(pick); fileName = ''; curTab = 'tong-quan'; changed(false); $('#dNew').close(); openEd(true); toast('Đã tạo mẫu cấp ' + pick); };
+const SEC_VI = { meta: 'meta — id, title, level, status', goal: 'goal — why, outcome', tasks: 'tasks — việc + tiêu chí kiểm chứng', context: 'context — stack, ràng buộc', scope: 'scope — trong/ngoài', reqs: 'reqs — yêu cầu + tiêu chí', 'design*': 'components | data | api', decisions: 'decisions — lựa chọn + lý do', risks: 'risks — rủi ro + giảm thiểu', phases: 'phases — giai đoạn', verify: 'verify — tiêu chí hoàn thành chung', nfr: 'nfr — phi chức năng', flow: 'flow — luồng tuần tự', questions: 'questions — câu hỏi mở', log: 'log — nhật ký phiên' };
+const GATE = { S: 'Không cần duyệt trước', M: 'Duyệt [reqs]', L: 'Duyệt [reqs] + thiết kế', XL: 'Duyệt [reqs], thiết kế, [phases]' };
+$('#stdBody').innerHTML = `<h3>Quy trình chung (mọi công cụ, mọi agent)</h3>
+  <ol class="steps"><li><b>Phân cấp</b> — trả lời 5 câu hỏi → S, M, L hoặc XL.</li><li><b>Làm rõ</b> — agent hỏi lại chỗ mơ hồ, ghi vào [questions].</li>
+  <li><b>Yêu cầu</b> — [goal] [scope] [reqs]: viết CÁI GÌ, mỗi yêu cầu có tiêu chí WHEN … THEN ….</li><li><b>Thiết kế</b> — [design] [components] [data] [api] [flow] [decisions]: viết LÀM SAO.</li>
+  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có tiêu chí kiểm chứng <code>&gt;</code>.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
+  <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>&gt;</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
+  <h3 class="sub">Mục bắt buộc theo cấp</h3>
+  <div class="tbl"><table><thead><tr><th>Cấp</th><th>Thêm mục</th><th>Cổng duyệt</th></tr></thead><tbody>${A.LEVELS.map((l) => `<tr><td><b>${LV_VI[l]}</b></td><td>${A.REQUIRED[l].map((x) => esc(SEC_VI[x] || x)).join('<br>')}</td><td>${GATE[l]}</td></tr>`).join('')}</tbody></table></div>
+  <h3 class="sub">Cú pháp</h3>
+<pre>[section]                 // mở mục; // là chú thích
+key: value                // meta, goal, context, design
+- gạch đầu dòng           // context, verify
++ trong / - ngoài         // scope
+ID | cột | cột            // bảng, cột cố định theo mục; ô trống = -
+  > WHEN x THEN y         // thụt lề: tiêu chí chấp nhận / tiêu chí kiểm chứng của task
+  - bước làm              // thụt lề dưới task: các bước
+  @ src/File.java#method  // thụt lề dưới task: file (và hàm) sẽ sửa
+ten: A>B: msg ; B>C: msg  // flow
+POST /api/x | mô tả | R1  // [api], dòng thụt lề bên dưới:
+  < body field: kiểu       //   vào: path | query | header | body
+  > 200 {id: uuid}        //   phản hồi
+  ! 400 INVALID · 404 X   //   lỗi
+  @ api/openapi.yaml#...  //   hoặc trỏ tới OpenAPI</pre>
+  <div class="tbl"><table><thead><tr><th>Mục</th><th>Cột</th></tr></thead><tbody>${Object.entries(A.COLS).map(([k, v]) => `<tr><td class="mono">[${k}]</td><td class="mono sm">${v.join(' | ')}</td></tr>`).join('')}</tbody></table></div>`;
+$('#bStd').onclick = () => $('#dStd').showModal();
+
+{
+  let saved = null; try { saved = JSON.parse(store.get('aspec.col.v5') || 'null'); } catch (e) {}
+  if (saved && saved.dirName === EX_NAME && saved.exv !== EX_VER) saved = null; // example set was updated
+  if (store.get('aspec.mode.v5') === 'one' && store.get('aspec.src.v5')) { ta.value = store.get('aspec.src.v5'); render(); route(true); }
+  else {
+    col = (saved && saved.items && saved.items.length ? saved.items : EXAMPLES.map((e) => ({ name: e.name, text: e.text }))); dirName = saved ? saved.dirName : EX_NAME;
+    const h = location.hash.slice(1), ci = +store.get('aspec.cur.v5');
+    if (TABS.some((x) => x[0] === h) && col[ci]) { openSpec(ci, h); } else { view = 'list'; ta.value = col[0].text; showList(false); }
+  }
+  // Reopen the last folder (or file): silently when the browser still grants access, otherwise one click.
+  if (TOP && window.showDirectoryPicker) (async () => {
+    try {
+      const mode = store.get('aspec.mode.v5');
+      if (mode === 'dir') { const dh = await idb('readonly', (s) => s.get('dir')); if (!dh || !dh.queryPermission) return;
+        if ((await dh.queryPermission({ mode: 'readwrite' })) === 'granted') { await loadDir(dh, true); toast('Đã mở lại ' + dh.name, 'box'); }
+        else { reopen = dh; if (view === 'list') renderList(); } }
+      else if (mode === 'one') { const fh = await idb('readonly', (s) => s.get('file')); if (!fh || !fh.queryPermission) return;
+        if ((await fh.queryPermission({ mode: 'readwrite' })) === 'granted') { const f = await fh.getFile(); fileHandle = fh; lastMod = f.lastModified; fileName = f.name; ta.value = await f.text(); render(); } }
+    } catch (e) {}
+  })();
+}
+}
+</script>
+</body>
+</html>
