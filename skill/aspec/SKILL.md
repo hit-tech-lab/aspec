@@ -51,6 +51,7 @@ Làm từng task theo vòng `ctx` → làm → kiểm chứng đủ tiêu chí �
 - Không viết code khi spec còn `draft` hoặc `review` (trừ cấp S).
 - Không tự đoán: chỗ chưa rõ ghi vào [questions] và hỏi người dùng. Nếu buộc phải giả định để đi tiếp, ghi giả định đó vào [context] với tiền tố `Giả định:` để người dùng thấy khi duyệt.
 - Spec là nguồn sự thật. Khi làm mà phát hiện spec sai hoặc thiếu, sửa spec trước rồi mới sửa code. Nếu thay đổi chạm tới [reqs], [api] hoặc [decisions], hỏi lại người dùng.
+- Mỗi mục dạng bảng luôn có hàng tiêu đề `// …` ngay dưới tên mục, để ai đọc file cũng hiểu từng cột. Sau khi tạo hoặc thêm mục, chạy `aspec fmt <file>`.
 - Một ý một dòng. Tham chiếu bằng ID và đường dẫn file, không chép code vào spec.
 - Viết bằng ngôn ngữ người dùng đang dùng.
 
@@ -58,4 +59,4 @@ Làm từng task theo vòng `ctx` → làm → kiểm chứng đủ tiêu chí �
 `draft` (đang viết) → `review` (bạn đặt khi tới cổng duyệt) → `approved` (người dùng đồng ý) → `doing` (CLI tự đặt khi task đầu tiên bắt đầu) → `done` (bạn đặt khi mọi task xong và đạt [verify], rồi chuyển file vào `specs/archive/`).
 
 ## Lệnh
-`list [thư mục]` · `new <S|M|L|XL>` · `brief <file>` · `ctx <file> [T]` · `next <file>` · `set <file> <T> <todo|doing|done|blocked>` · `done <file> <T> <ghi chú>` · `log <file> <T> <st> <ghi chú>` · `show <file> <ID>` · `stat <file>` · `lint <file>`
+`list [thư mục]` · `new <S|M|L|XL>` · `fmt <file>` · `brief <file>` · `ctx <file> [T]` · `next <file>` · `set <file> <T> <todo|doing|done|blocked>` · `done <file> <T> <ghi chú>` · `log <file> <T> <st> <ghi chú>` · `show <file> <ID>` · `stat <file>` · `lint <file>`

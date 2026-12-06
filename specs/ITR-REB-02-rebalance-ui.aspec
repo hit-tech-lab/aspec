@@ -20,6 +20,7 @@ outcome: Xem được mọi lần rebalance, lệnh đã khớp và tài sản s
 - Chạy rebalance thủ công từ giao diện
 
 [reqs]
+// id | mức (must/should/could) | yêu cầu — thụt lề: > WHEN … THEN …
 R1 | must | Xem danh sách các lần rebalance mới nhất trước
   > WHEN mở trang THEN thấy 12 kỳ gần nhất với trạng thái và thời gian chạy
 R2 | must | Xem chi tiết một lần chạy
@@ -28,6 +29,7 @@ R3 | should | Lần chạy thất bại được làm nổi bật
   > WHEN status = FAILED THEN dòng có nhãn đỏ và lý do lỗi
 
 [tasks]
+// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm
 T1 | - | Trang danh sách các lần chạy | - | R1 | todo
   @ web/src/pages/rebalance/RunsPage.tsx
   > Hiện 12 kỳ gần nhất, mới nhất ở trên cùng

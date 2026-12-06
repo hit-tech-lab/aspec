@@ -12,6 +12,15 @@ ID | cột | cột            // mục dạng bảng; cột cố định theo m�
 ten: A>B: msg ; B>C: msg  // mục flow
 ```
 
+## Hàng tiêu đề
+Mỗi mục dạng bảng có một hàng tiêu đề bắt đầu bằng `//` ngay dưới tên mục, ví dụ:
+```
+[components]
+// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)
+C1 | RebalanceJob | Điều phối các bước | C2, C3
+```
+`aspec new` tạo sẵn các hàng này; `aspec fmt <file>` thêm hàng còn thiếu và chuẩn hóa hàng đã có. Thiếu hàng tiêu đề thì `aspec lint` cảnh báo.
+
 ## Các mục và cột
 
 | Mục | Dạng | Cột / khóa |

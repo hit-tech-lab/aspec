@@ -15,6 +15,22 @@
     log: ['date', 'task', 'st', 'note'],
     glossary: ['term', 'def']
   };
+  // Header row written under every table section so a file explains itself.
+  var HEADERS = {
+    reqs: '// id | mức (must/should/could) | yêu cầu — thụt lề: > WHEN … THEN …',
+    nfr: '// id | loại (perf/sec/a11y/ops/data) | yêu cầu đo được',
+    components: '// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)',
+    data: '// bảng | cột kiểu cờ (pk/fk/uniq/null), …',
+    api: '// METHOD /path | mô tả | yêu cầu — thụt lề: < vị trí(path/query/header/body) tên: kiểu · > mã phản hồi · ! mã lỗi · - ghi chú · @ OpenAPI',
+    flow: '// tên luồng: A>B: thông điệp ; B>C: …',
+    decisions: '// id | lựa chọn | lý do | phương án đã loại',
+    risks: '// id | mức (high/med/low) | rủi ro | cách giảm',
+    questions: '// id | open/closed | câu hỏi | ai trả lời',
+    phases: '// id | tên | mục tiêu',
+    tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm',
+    log: '// ngày | task | trạng thái | ghi chú',
+    glossary: '// thuật ngữ | nghĩa'
+  };
   var KV = ['meta', 'goal', 'context', 'design', 'flow', 'verify', 'scope'];
   var LEVELS = ['S', 'M', 'L', 'XL'];
   // Sections each level must have (cumulative). "design*" = at least one of components|data|api.
@@ -48,6 +64,8 @@
       return doc.sec[name];
     }
     lines.forEach(function (raw, i) {
+      var rt = raw.trim();
+      if (cur && !cur.seen && rt && !/^\[[a-zA-Z]+\]\s*$/.test(rt)) { cur.seen = true; if (rt.indexOf('//') === 0) cur.header = rt; }
       var line = raw.replace(/(^|\s)\/\/.*$/, '');
       if (!line.trim()) return;
       var h = line.match(/^\s*\[([a-zA-Z]+)\]\s*$/);
@@ -158,6 +176,7 @@
       if (!k('@') && /^(POST|PUT|PATCH)\s/i.test(a.sig) && !k('<')) add('warn', 'API ' + a.sig + ': nên mô tả dữ liệu gửi lên (< body field: kiểu)', a.line);
       a.sub.forEach(function (x) { if (x.k === '<' && !/^(path|query|header|body|cookie)\s/i.test(x.text)) add('warn', 'API ' + a.sig + ': ghi rõ vị trí trường "' + x.text.split(':')[0] + '" — path | query | header | body', x.line); });
     });
+    Object.keys(HEADERS).forEach(function (n) { var x = doc.sec[n]; if (x && x.rows.length && !x.header) add('warn', '[' + n + '] thiếu hàng tiêu đề — chạy: aspec fmt <file>', x.line); });
     rows(doc, 'decisions').forEach(function (d) { if (!d.why) add('warn', d.id + ': quyết định cần lý do (why)', d.line); });
     rows(doc, 'risks').forEach(function (r) { if (!r.fix) add('warn', r.id + ': rủi ro cần cách giảm thiểu', r.line); });
     var st = (m.status || '').toLowerCase(), sx = stats(doc), sl = doc.sec.meta && doc.sec.meta.kvLine ? doc.sec.meta.kvLine.status : 0;
@@ -277,6 +296,19 @@
     L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
     XL: '\n[nfr]\n// id | perf|sec|a11y|ops | yêu cầu đo được\nN1 | perf | p95 < 300ms\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\nchinh: User>UI: thao tác ; UI>API: gọi ; API>DB: truy vấn\n\n[questions]\n// id | open|closed | câu hỏi | ai trả lời\nQ1 | open | Câu hỏi còn mở? | PO\n\n[log]\n// ngày | task | st | ghi chú\n{{today}} | - | - | Khởi tạo spec\n'
   };
+  // Put the standard header row under every table section (replaces an existing header-like comment).
+  function fmt(src) {
+    var doc = parse(src), lines = String(src).split(/\r?\n/), names = Object.keys(HEADERS).filter(function (n) { return doc.sec[n]; });
+    names.sort(function (a, b) { return doc.sec[b].line - doc.sec[a].line; });
+    names.forEach(function (n) {
+      var at = doc.sec[n].line, j = at + 1;
+      while (j < lines.length && !lines[j].trim()) j++;
+      var t = j < lines.length ? lines[j].trim() : '';
+      if (t.indexOf('//') === 0 && (t.indexOf('|') >= 0 || (n === 'flow' && t.indexOf('>') >= 0))) lines[j] = HEADERS[n];
+      else lines.splice(at + 1, 0, HEADERS[n]);
+    });
+    return lines.join('\n');
+  }
   function template(level) {
     var i = LEVELS.indexOf(level), s = '';
     for (var k = 0; k <= i; k++) s += TPL[LEVELS[k]];
@@ -284,11 +316,11 @@
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
     if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo');
-    return s;
+    return fmt(s);
   }
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);

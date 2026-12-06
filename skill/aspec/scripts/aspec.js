@@ -11,6 +11,7 @@
 //   log <T> <st> <ghi chú...>  thêm 1 dòng vào [log]
 //   stat             tiến độ 1 dòng
 //   new <S|M|L|XL>   in mẫu spec theo cấp
+//   fmt              thêm/chuẩn hóa hàng tiêu đề cho mọi mục dạng bảng
 //   list [thư mục]   liệt kê mọi spec trong thư mục (mặc định specs/), kể cả archive/
 const fs = require('fs');
 const path = require('path');
@@ -27,7 +28,7 @@ if (cmd === 'list') {
     console.log([d.meta.id || '?', d.level, GV[A.group(d, ar)], s.done + '/' + s.total, e ? 'E' + e : 'OK', d.meta.title || '', path.relative(root, f)].join(' | ')); });
   if (!out.length) console.log('(trống)'); process.exit(0);
 }
-if (!cmd || !file) die('usage: aspec <brief|ctx|next|done|set|log|show|stat|lint|new|list> <file.aspec|dir> [args]');
+if (!cmd || !file) die('usage: aspec <brief|ctx|next|done|set|log|show|stat|lint|fmt|new|list> <file.aspec|dir> [args]');
 let src = fs.readFileSync(file, 'utf8');
 const doc = A.parse(src);
 const archived = /(^|[\\/])archive[\\/]/.test(file);
@@ -36,6 +37,10 @@ const L = (r) => [doc.lines[r.line].trim()].concat(r.sub.map((x) => '  ' + doc.l
 const out = (a) => console.log(a.join('\n'));
 const task = (id) => A.rows(doc, 'tasks').find((t) => t.id === id) || die('no task ' + id);
 switch (cmd) {
+  case 'fmt': {
+    const out2 = A.fmt(src); if (out2 !== src) fs.writeFileSync(file, out2);
+    console.log(out2 === src ? 'đã chuẩn, không đổi gì' : 'đã thêm/chuẩn hóa hàng tiêu đề'); break;
+  }
   case 'brief': {
     const m = doc.meta, s = A.stats(doc), g = doc.sec.goal || { kv: {}, items: [] }, c = doc.sec.context, sc = doc.sec.scope, v = doc.sec.verify;
     const o = [`${m.id || '?'} ${m.title || ''} | L=${doc.level} status=${m.status || '-'} | ${s.done}/${s.total} done`];
@@ -50,10 +55,10 @@ switch (cmd) {
   case 'ctx': {
     const id = args[0] || (A.next(doc)[0] || {}).id; if (!id) die('no task ready');
     const c = A.context(doc, id); if (!c) die('no task ' + id);
-    const o = L(c.task);
+    const o = [A.HEADERS.tasks, ...L(c.task)];
     if (c.phase) o.push(`phase: ${c.phase.id} ${c.phase.name} — ${c.phase.goal}`);
     if (c.deps.length) o.push('deps: ' + c.deps.map((d) => `${d.id} ${d.st || 'todo'}`).join(', '));
-    [c.reqs, c.apis, c.comps, c.data, c.decisions, c.risks].forEach((g) => g.forEach((r) => o.push(...L(r))));
+    [['reqs', c.reqs], ['api', c.apis], ['components', c.comps], ['data', c.data], ['decisions', c.decisions], ['risks', c.risks]].forEach(([n, g]) => { if (!g.length) return; o.push('', `[${n}]`, A.HEADERS[n]); g.forEach((r) => o.push(...L(r))); });
     out(o); break;
   }
   case 'done': {

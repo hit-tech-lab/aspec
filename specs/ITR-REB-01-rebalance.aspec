@@ -27,6 +27,7 @@ ref: docs/itracker/portfolio.md
 - Giao diện người dùng (để ITR-REB-02)
 
 [reqs]
+// id | mức (must/should/could) | yêu cầu — thụt lề: > WHEN … THEN …
 R1 | must | Lấy đúng danh mục được chọn cho kỳ hiện tại
   > WHEN kỳ có danh mục THEN trả danh sách mã và tỷ trọng cấu hình
   > WHEN kỳ chưa có danh mục THEN run = SKIPPED, không giao dịch
@@ -50,6 +51,7 @@ overview: RebalanceJob (@Scheduled) chạy 5 bước theo thứ tự; mỗi lầ
 package: com.itracker.rebalance
 
 [components]
+// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)
 C1 | RebalanceJob | Điều phối các bước, cập nhật trạng thái run | C2, C3, C4, C5, C6
 C2 | PortfolioSelector | Lấy danh mục được chọn cho kỳ | -
 C3 | AllocationService | Tính tỷ trọng mục tiêu | -
@@ -60,13 +62,14 @@ C7 | PriceService | Giá hiện tại (có sẵn) | -
 C8 | BrokerClient | HTTP Service Client tới broker (có sẵn) | -
 
 [data]
+// bảng | cột kiểu cờ (pk/fk/uniq/null), …
 rebalance_run | id uuid pk, account_id uuid, period varchar(7), status varchar(16), error text null, created_at timestamptz
 target_allocation | run_id uuid fk, symbol varchar(10), weight numeric(9,6)
 holding | account_id uuid, symbol varchar(10), qty bigint, avg_price numeric(19,4)
 trade_tx | id uuid pk, run_id uuid fk, symbol varchar(10), side BUY/SELL, qty bigint, price numeric(19,4), status varchar(16)
 
 [api]
-// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · - ghi chú · @ OpenAPI
+// METHOD /path | mô tả | yêu cầu — thụt lề: < vị trí(path/query/header/body) tên: kiểu · > mã phản hồi · ! mã lỗi · - ghi chú · @ OpenAPI
 POST /api/rebalance/runs | Tạo một lần chạy rebalance cho kỳ | R1, R6
   < header Idempotency-Key: string, tùy chọn
   < body accountId: uuid, bắt buộc
@@ -88,26 +91,30 @@ GET /api/rebalance/runs/{id} | Xem kết quả một lần chạy | R5
   - Bearer token, quyền portfolio:read
 
 [flow]
+// tên luồng: A>B: thông điệp ; B>C: …
 rebalance: Scheduler>RebalanceJob: chạy kỳ 2026-12 ; RebalanceJob>PortfolioSelector: lấy danh mục kỳ ; RebalanceJob>AllocationService: tính tỷ trọng ; RebalanceJob>HoldingRepository: lấy danh mục hiện tại ; RebalanceJob>OrderPlanner: tính lệnh mua/bán ; RebalanceJob>TradeExecutor: bán trước, mua sau ; TradeExecutor>BrokerClient: đặt từng lệnh ; TradeExecutor>HoldingRepository: lưu giao dịch + tài sản
 
 [decisions]
+// id | lựa chọn | lý do | phương án đã loại
 D1 | Bán trước, mua sau | Có tiền để mua, không bị âm tiền mặt | Gửi lệnh song song
 D2 | BigDecimal, làm tròn xuống theo lô 100 (RoundingMode.DOWN) | Không sai số tiền, không vượt số dư, đúng quy định sàn | double; làm tròn gần nhất
 D3 | Unique (account_id, period) trên rebalance_run | Chống chạy trùng kỳ ngay ở DB, kể cả khi chạy nhiều instance | ShedLock / Redis lock
 D4 | OrderPlanner là hàm thuần (record vào, record ra) | Dễ unit test, không cần mock DB | Tính trực tiếp trong service
 
 [risks]
+// id | mức (high/med/low) | rủi ro | cách giảm
 K1 | high | Lỗi giữa chừng: đã bán nhưng chưa mua | Lưu từng lệnh đã khớp, run = FAILED, cho chạy lại phần còn thiếu
 K2 | med | Giá đổi giữa lúc tính và lúc đặt lệnh | Dùng lệnh giới hạn ±1% so với giá lúc tính
 K3 | low | Làm tròn làm tỷ trọng lệch nhẹ | Chấp nhận lệch dưới 1 lô, ghi vào kết quả run
 
 [phases]
+// id | tên | mục tiêu
 P1 | Tính toán | Lấy danh mục, tỷ trọng, sinh lệnh — chưa giao dịch thật
 P2 | Giao dịch | Thực hiện lệnh, lưu tài sản
 P3 | Vận hành | Lịch chạy, chống trùng, API xem kết quả
 
 [tasks]
-// id | phase | title | deps | reqs | st — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm
+// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm
 T1 | P1 | Tạo bảng lưu lịch sử rebalance | - | R5 | done
   @ src/main/resources/db/migration/V12__rebalance.sql
   @ src/main/java/com/itracker/rebalance/RebalanceRun.java
@@ -168,6 +175,7 @@ T9 | P3 | Cảnh báo khi một lần chạy thất bại | T7 | R4 | todo
 - Chạy thử một kỳ với broker sandbox: holding khớp tỷ trọng, lệch dưới 1 lô
 
 [log]
+// ngày | task | trạng thái | ghi chú
 2026-12-04 | T1 | done | migration V12 OK, 3 IT pass
 2026-12-05 | T2 | done | 5 test pass
 2026-12-05 | T3 | done | 6 test pass
