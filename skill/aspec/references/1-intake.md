@@ -5,7 +5,7 @@ Mục tiêu của bước này: hiểu đúng vấn đề trước khi viết b�
 ## Tìm hiểu trước khi hỏi
 1. Đọc AGENTS.md / CLAUDE.md / README của repo để biết stack, quy ước, cách chạy test.
 2. Chạy `aspec list specs` để xem các spec đang có. Nếu yêu cầu liên quan tới spec cũ, đọc `aspec brief` của spec đó; có thể việc này là phần tiếp theo hoặc là sửa một spec đang làm.
-3. Tìm code liên quan: các module, bảng dữ liệu, API, test hiện có chạm tới yêu cầu. Ghi lại đường dẫn — chúng sẽ thành [context], `@` trong task, và căn cứ cho thiết kế.
+3. Tìm code liên quan: các module, bảng dữ liệu, API, test hiện có chạm tới yêu cầu. Ghi lại đường dẫn — chúng sẽ thành [context], `file:` trong task, và căn cứ cho thiết kế.
 4. Chỉ hỏi người dùng những gì không tự tìm ra được từ repo.
 
 ## Xác định vấn đề thật

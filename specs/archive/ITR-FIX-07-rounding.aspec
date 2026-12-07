@@ -11,12 +11,12 @@ why: Tổng tỷ trọng ra 0.999999 khiến kiểm tra "tổng = 1" báo lỗi
 outcome: Tỷ trọng chia đều luôn cộng lại đúng bằng 1
 
 [tasks]
-// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm
+// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm
 T1 | - | Dồn phần dư làm tròn vào mã cuối cùng | - | - | done
-  @ src/main/java/com/itracker/rebalance/AllocationService.java#targetWeights
-  > 7 mã chia đều → tổng tỷ trọng đúng bằng 1
+  file: src/main/java/com/itracker/rebalance/AllocationService.java#targetWeights
+  check: 7 mã chia đều → tổng tỷ trọng đúng bằng 1
 T2 | - | Thêm test cho danh mục 3, 6, 7 mã | T1 | - | done
-  > Test cho danh mục 3, 6, 7 mã đều pass
+  check: Test cho danh mục 3, 6, 7 mã đều pass
 
 [log]
 // ngày | task | trạng thái | ghi chú

@@ -7,8 +7,8 @@
 ## Vòng cho từng task
 1. `aspec ctx <file>` — nhận task kế tiếp sẵn sàng, kèm yêu cầu, API, dữ liệu, quyết định liên quan. Muốn làm task cụ thể: `aspec ctx <file> <T>`.
 2. `aspec set <file> <T> doing`.
-3. Làm task: chỉ trong phạm vi task đó. Viết test cho từng tiêu chí `>`.
-4. Kiểm chứng: chạy test và kiểm tra **từng** tiêu chí `>` của task. Tất cả phải đạt.
+3. Làm task: chỉ trong phạm vi task đó. Viết test cho từng tiêu chí `check:`.
+4. Kiểm chứng: chạy test và kiểm tra **từng** tiêu chí `check:` của task. Tất cả phải đạt.
 5. Đạt hết: `aspec done <file> <T> <ghi chú ngắn: đã kiểm chứng gì>`. Lệnh này cũng in task kế tiếp.
 6. Không đạt sau hai lần sửa: `aspec set <file> <T> blocked`, `aspec log <file> <T> blocked <lý do>`, rồi dừng và báo người dùng.
 

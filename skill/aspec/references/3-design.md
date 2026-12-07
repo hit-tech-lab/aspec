@@ -44,7 +44,7 @@ Viết hợp đồng đầy đủ trước khi chia task — frontend, backend v
 - Mọi lỗi có thể xảy ra, mỗi lỗi một mã máy đọc được (`RUN_IN_PROGRESS`), khớp với tiêu chí trong [reqs].
 - Xác thực, quyền, idempotency, giới hạn tần suất, phân trang.
 - Không đổi hành vi của API đang có người dùng mà không có phương án tương thích; nếu bắt buộc phải đổi, ghi [decisions] và [risks].
-- API công khai hoặc nhiều endpoint: viết OpenAPI trong repo và trỏ `@ api/openapi.yaml#/paths/...`.
+- API công khai hoặc nhiều endpoint: viết OpenAPI trong repo và trỏ `file: api/openapi.yaml#/paths/...`.
 
 ## [decisions]
 ```

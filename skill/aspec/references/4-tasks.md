@@ -21,17 +21,17 @@ Mỗi giai đoạn khi xong phải có thứ chạy được hoặc kiểm tra �
 ## Viết một task
 ```
 T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | todo
-  @ src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
-  - Giá trị mục tiêu = tổng tài sản × tỷ trọng
-  - qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100 (D2)
-  > Mã bị loại khỏi danh mục → lệnh bán hết
-  > Chênh lệch dưới 1 lô → không đặt lệnh
-  > Tổng mua ≤ tiền mặt + tiền bán
+  file: src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
+  step: Giá trị mục tiêu = tổng tài sản × tỷ trọng
+  step: qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100 (D2)
+  check: Mã bị loại khỏi danh mục → lệnh bán hết
+  check: Chênh lệch dưới 1 lô → không đặt lệnh
+  check: Tổng mua ≤ tiền mặt + tiền bán
 ```
 - **title**: câu mô tả kết quả cho người đọc. Không dùng tên hàm/class làm title.
-- **`>` tiêu chí kiểm chứng** — bắt buộc, ít nhất một. Mỗi tiêu chí là một điều kiểm tra được và nên có test tương ứng. Lấy từ tiêu chí của [reqs] liên quan, cộng các trường hợp biên riêng của task. Task chỉ được coi là xong khi mọi tiêu chí đều đã được kiểm chứng.
-- **`@` file** (từ cấp L): file sẽ tạo hoặc sửa, thêm `#hàm` khi biết rõ.
-- **`-` bước** (từ cấp L): chỉ ghi điều không tự suy ra được từ code — công thức, quy tắc nghiệp vụ, thứ tự xử lý, chỗ cần tuân theo một quyết định (`theo D2`) hoặc rủi ro (`giảm K1`). Không ghi "viết code", "viết test".
+- **`check:` tiêu chí kiểm chứng** — bắt buộc, ít nhất một. Mỗi tiêu chí là một điều kiểm tra được và nên có test tương ứng. Lấy từ tiêu chí của [reqs] liên quan, cộng các trường hợp biên riêng của task. Task chỉ được coi là xong khi mọi tiêu chí đều đã được kiểm chứng.
+- **`file:`** (từ cấp L): file sẽ tạo hoặc sửa, thêm `#hàm` khi biết rõ.
+- **`step:`** (từ cấp L): chỉ ghi điều không tự suy ra được từ code — công thức, quy tắc nghiệp vụ, thứ tự xử lý, chỗ cần tuân theo một quyết định (`theo D2`) hoặc rủi ro (`giảm K1`). Không ghi "viết code", "viết test".
 - Nhắc tới quyết định, rủi ro, API bằng ID hoặc đúng đường dẫn để `aspec ctx` gom được ngữ cảnh.
 
 ## Ví dụ chia task
@@ -66,7 +66,7 @@ Tiêu chí hoàn thành chung của cả spec, kiểm tra một lần trước k
 ```
 
 ## Tự kiểm trước khi chuyển sang duyệt
-- Mọi yêu cầu `must` có task; mọi task có ít nhất một `>`.
+- Mọi yêu cầu `must` có task; mọi task có ít nhất một `check:`.
 - Không có vòng phụ thuộc; task đầu tiên không phụ thuộc gì.
 - Không task nào mơ hồ hoặc quá lớn.
 - `aspec lint <file>` không còn lỗi.

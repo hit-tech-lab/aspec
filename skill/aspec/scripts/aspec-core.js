@@ -15,19 +15,27 @@
     log: ['date', 'task', 'st', 'note'],
     glossary: ['term', 'def']
   };
+  // Sub-line keywords (indented under a table row) and the internal kind they map to.
+  var KW = { ac: '>', check: '>', res: '>', step: '-', note: '-', file: '@', req: '<', err: '!' };
+  var KW_OUT = {
+    tasks: { '>': 'check', '-': 'step', '@': 'file', '<': 'req', '!': 'err' },
+    api: { '<': 'req', '>': 'res', '!': 'err', '-': 'note', '@': 'file' },
+    reqs: { '>': 'ac', '-': 'note', '@': 'file', '<': 'req', '!': 'err' }
+  };
+  function kwFor(sec, k) { return (KW_OUT[sec] || KW_OUT.reqs)[k] || 'note'; }
   // Header row written under every table section so a file explains itself.
   var HEADERS = {
-    reqs: '// id | mức (must/should/could) | yêu cầu — thụt lề: > WHEN … THEN …',
+    reqs: '// id | mức (must/should/could) | yêu cầu — dòng con: ac: WHEN … THEN …',
     nfr: '// id | loại (perf/sec/a11y/ops/data) | yêu cầu đo được',
     components: '// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)',
     data: '// bảng | cột kiểu cờ (pk/fk/uniq/null), …',
-    api: '// METHOD /path | mô tả | yêu cầu — thụt lề: < vị trí(path/query/header/body) tên: kiểu · > mã phản hồi · ! mã lỗi · - ghi chú · @ OpenAPI',
+    api: '// METHOD /path | mô tả | yêu cầu — dòng con: req: path/query/header/body tên: kiểu · res: mã {phản hồi} · err: mã TÊN_LỖI · note: ghi chú · file: OpenAPI',
     flow: '// tên luồng: A>B: thông điệp ; B>C: …',
     decisions: '// id | lựa chọn | lý do | phương án đã loại',
     risks: '// id | mức (high/med/low) | rủi ro | cách giảm',
     questions: '// id | open/closed | câu hỏi | ai trả lời',
     phases: '// id | tên | mục tiêu',
-    tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm',
+    tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm',
     log: '// ngày | task | trạng thái | ghi chú',
     glossary: '// thuật ngữ | nghĩa'
   };
@@ -72,11 +80,16 @@
       if (h) { cur = sec(h[1].toLowerCase(), i); last = null; return; }
       if (!cur) cur = sec('meta', i);
       var t = line.trim();
-      if (/^\s/.test(line) && last && /^[>\-*@<!]/.test(t)) {
-        last.sub.push({ k: t[0] === '*' ? '-' : t[0], text: t.replace(/^[>\-*@<!]\s*/, ''), line: i });
-        return;
+      if (/^\s/.test(line) && last) {
+        var km = t.match(/^(ac|check|res|step|note|file|req|err)\s*:\s*(.*)$/i);
+        if (km) { last.sub.push({ k: KW[km[1].toLowerCase()], kw: km[1].toLowerCase(), text: km[2], line: i }); return; }
+        if (/^[>\-*@<!]/.test(t)) { last.sub.push({ k: t[0] === '*' ? '-' : t[0], text: t.replace(/^[>\-*@<!]\s*/, ''), line: i, legacy: true, sec: cur.name }); doc.legacy = true; return; }
       }
-      if (cur.name === 'scope' && /^[+\-]\s/.test(t)) { cur.items.push({ k: t[0] === '+' ? 'in' : 'out', text: t.slice(2).trim(), line: i }); return; }
+      if (cur.name === 'scope') {
+        var sm = t.match(/^(in|out)\s*:\s*(.*)$/i);
+        if (sm) { cur.items.push({ k: sm[1].toLowerCase(), text: sm[2], line: i }); return; }
+        if (/^[+\-]\s/.test(t)) { cur.items.push({ k: t[0] === '+' ? 'in' : 'out', text: t.slice(2).trim(), line: i, legacy: true }); doc.legacy = true; return; }
+      }
       if (/^[-*]\s/.test(t)) { cur.items.push({ k: 'li', text: t.slice(2).trim(), line: i }); last = null; return; }
       var cols = COLS[cur.name];
       if (cols) {
@@ -141,7 +154,7 @@
       if (!r.text) add('err', r.id + ': thiếu nội dung yêu cầu', r.line);
       if (r.pri && ['must', 'should', 'could'].indexOf(r.pri) < 0) add('warn', r.id + ': pri nên là must|should|could', r.line);
       var ac = r.sub.filter(function (s) { return s.k === '>'; });
-      if (lvlIdx >= 1 && !ac.length) add('err', r.id + ': cần ít nhất 1 tiêu chí chấp nhận (dòng thụt lề "> ...")', r.line);
+      if (lvlIdx >= 1 && !ac.length) add('err', r.id + ': cần ít nhất 1 tiêu chí chấp nhận (dòng con "ac: WHEN … THEN …")', r.line);
     });
     var tasks = rows(doc, 'tasks'), tmap = {};
     tasks.forEach(function (t) { tmap[t.id] = t; });
@@ -149,14 +162,14 @@
     var hasPhases = rows(doc, 'phases').length > 0;
     tasks.forEach(function (t) {
       if (!t.title) add('err', t.id + ': thiếu title', t.line);
-      if (t.title && !/\s/.test(t.title.trim()) && /[.(_#]|[a-z][A-Z]/.test(t.title)) add('warn', t.id + ': title nên là câu mô tả cho người đọc; tên hàm/file để ở dòng @ bên dưới', t.line);
-      if (!t.sub.some(function (x) { return x.k === '>'; })) add('err', t.id + ': cần ít nhất 1 tiêu chí kiểm chứng (dòng thụt lề "> ...")', t.line);
-      if (t.legacy) add('warn', t.id + ': cột verify đã bỏ — chuyển thành tiêu chí "> ..." và xóa cột', t.line);
+      if (t.title && !/\s/.test(t.title.trim()) && /[.(_#]|[a-z][A-Z]/.test(t.title)) add('warn', t.id + ': title nên là câu mô tả cho người đọc; tên hàm/file để ở dòng con "file: …"', t.line);
+      if (!t.sub.some(function (x) { return x.k === '>'; })) add('err', t.id + ': cần ít nhất 1 tiêu chí kiểm chứng (dòng con "check: …")', t.line);
+      if (t.legacy) add('warn', t.id + ': cột verify đã bỏ — chuyển thành tiêu chí "check: …" và xóa cột', t.line);
       if (t.st && TASK_ST.indexOf(t.st) < 0) add('err', t.id + ': st phải là ' + TASK_ST.join('|'), t.line);
       if (hasPhases && t.phase && t.phase !== '-' && !phases[t.phase]) add('err', t.id + ': phase ' + t.phase + ' không tồn tại', t.line);
       list(t.deps).forEach(function (d) { if (!tmap[d]) add('err', t.id + ': phụ thuộc ' + d + ' không tồn tại', t.line); });
       list(t.reqs).forEach(function (q) { if (ids[q] !== 'reqs' && ids[q] !== 'nfr') add('warn', t.id + ': tham chiếu ' + q + ' không phải yêu cầu', t.line); });
-      if (lvlIdx >= 2 && !t.sub.length) add('warn', t.id + ': cấp ' + doc.level + ' nên có chi tiết task (@ file, - bước, > điều kiện xong)', t.line);
+      if (lvlIdx >= 2 && !t.sub.length) add('warn', t.id + ': cấp ' + doc.level + ' nên có chi tiết task (file: …, step: …)', t.line);
       if (t.st === 'done') list(t.deps).forEach(function (d) { if (tmap[d] && tmap[d].st !== 'done') add('warn', t.id + ' đã done nhưng ' + d + ' chưa done', t.line); });
     });
     var cyc = cycle(tasks, tmap);
@@ -172,10 +185,11 @@
     rows(doc, 'api').forEach(function (a) {
       if (lvlIdx < 2 || !/^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig)) return;
       var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); };
-      if (!k('@') && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (> 200 ...) và lỗi (! 4xx ...), hoặc trỏ tới OpenAPI (@ api/openapi.yaml#...)', a.line);
-      if (!k('@') && /^(POST|PUT|PATCH)\s/i.test(a.sig) && !k('<')) add('warn', 'API ' + a.sig + ': nên mô tả dữ liệu gửi lên (< body field: kiểu)', a.line);
+      if (!k('@') && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
+      if (!k('@') && /^(POST|PUT|PATCH)\s/i.test(a.sig) && !k('<')) add('warn', 'API ' + a.sig + ': nên mô tả dữ liệu gửi lên (req: body tên: kiểu)', a.line);
       a.sub.forEach(function (x) { if (x.k === '<' && !/^(path|query|header|body|cookie)\s/i.test(x.text)) add('warn', 'API ' + a.sig + ': ghi rõ vị trí trường "' + x.text.split(':')[0] + '" — path | query | header | body', x.line); });
     });
+    if (doc.legacy) add('warn', 'Còn dùng ký hiệu cũ (> - @ < ! + -) — chạy: aspec fmt <file> để đổi sang từ khóa', null);
     Object.keys(HEADERS).forEach(function (n) { var x = doc.sec[n]; if (x && x.rows.length && !x.header) add('warn', '[' + n + '] thiếu hàng tiêu đề — chạy: aspec fmt <file>', x.line); });
     rows(doc, 'decisions').forEach(function (d) { if (!d.why) add('warn', d.id + ': quyết định cần lý do (why)', d.line); });
     rows(doc, 'risks').forEach(function (r) { if (!r.fix) add('warn', r.id + ': rủi ro cần cách giảm thiểu', r.line); });
@@ -299,6 +313,11 @@
   // Put the standard header row under every table section (replaces an existing header-like comment).
   function fmt(src) {
     var doc = parse(src), lines = String(src).split(/\r?\n/), names = Object.keys(HEADERS).filter(function (n) { return doc.sec[n]; });
+    var ind = function (l) { return l.match(/^\s*/)[0]; };
+    doc.order.forEach(function (n) { var x = doc.sec[n];
+      x.rows.forEach(function (r) { r.sub.forEach(function (u) { if (u.legacy) lines[u.line] = ind(lines[u.line]) + kwFor(n, u.k) + ': ' + u.text; }); });
+      if (n === 'scope') x.items.forEach(function (it) { if (it.legacy) lines[it.line] = ind(lines[it.line]) + it.k + ': ' + it.text; });
+    });
     names.sort(function (a, b) { return doc.sec[b].line - doc.sec[a].line; });
     names.forEach(function (n) {
       var at = doc.sec[n].line, j = at + 1;
@@ -321,6 +340,6 @@
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);

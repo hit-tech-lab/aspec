@@ -1,73 +1,84 @@
 # Cú pháp file .aspec
 
 ```
-[section]                 // mở mục; // là chú thích tới hết dòng
-key: value                // mục meta, goal, context, design
-- mục                     // context, verify
-+ trong / - ngoài         // scope
-ID | cột | cột            // mục dạng bảng; cột cố định theo mục; ô trống = -
-  > ...                   // thụt lề dưới một dòng bảng: tiêu chí
-  - ...                   // thụt lề dưới task: bước làm
-  @ path/File.java#ham    // thụt lề dưới task: file (và hàm) sẽ sửa
-ten: A>B: msg ; B>C: msg  // mục flow
+[section]                    // mở mục; // là chú thích tới hết dòng
+key: value                   // mục meta, goal, context, design
+- mục                        // gạch đầu dòng trong context, verify
+in: … / out: …               // mục scope: trong / ngoài phạm vi
+// id | cột | cột            // hàng tiêu đề, ngay dưới tên mục dạng bảng
+ID | cột | cột               // một dòng bảng; ô trống ghi -
+  từ-khóa: …                 // dòng con, thụt lề dưới một dòng bảng
+ten: A>B: msg ; B>C: msg     // mục flow
 ```
 
+## Dòng con
+Viết thụt lề ngay dưới dòng bảng mà nó thuộc về. Mỗi dòng bắt đầu bằng một từ khóa:
+
+| Từ khóa | Dùng dưới | Ý nghĩa |
+|---|---|---|
+| `ac:` | yêu cầu | tiêu chí chấp nhận, dạng `WHEN … THEN …` |
+| `check:` | task | tiêu chí kiểm chứng của task |
+| `step:` | task | một bước làm: công thức, quy tắc, thứ tự |
+| `file:` | task, API | file (và `#hàm`) sẽ sửa; với API là đường dẫn OpenAPI |
+| `req:` | API | dữ liệu vào: `vị trí tên: kiểu`, vị trí là path/query/header/body |
+| `res:` | API | phản hồi thành công: `mã {cấu trúc}` |
+| `err:` | API | lỗi: `mã TÊN_LỖI`, nhiều lỗi cách nhau bằng `·` |
+| `note:` | mọi nơi | ghi chú: xác thực, quyền, giới hạn… |
+
 ## Hàng tiêu đề
-Mỗi mục dạng bảng có một hàng tiêu đề bắt đầu bằng `//` ngay dưới tên mục, ví dụ:
+Mỗi mục dạng bảng có một hàng tiêu đề bắt đầu bằng `//` ngay dưới tên mục:
 ```
 [components]
 // id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)
 C1 | RebalanceJob | Điều phối các bước | C2, C3
 ```
-`aspec new` tạo sẵn các hàng này; `aspec fmt <file>` thêm hàng còn thiếu và chuẩn hóa hàng đã có. Thiếu hàng tiêu đề thì `aspec lint` cảnh báo.
+`aspec new` tạo sẵn các hàng này. `aspec fmt <file>` thêm hàng còn thiếu và chuẩn hóa hàng đã có; các lệnh CLI ghi file (`set`, `done`, `log`) cũng tự làm việc này.
 
 ## Các mục và cột
 
 | Mục | Dạng | Cột / khóa |
 |---|---|---|
-| [meta] | key: value | `id` `title` `level` (S/M/L/XL) `status` `owner` `updated` |
-| [goal] | key: value | `why` `outcome` |
-| [context] | `- mục`, `key: value` | ràng buộc, stack, `ref:` tài liệu |
-| [scope] | `+` / `-` | trong / ngoài phạm vi |
-| [reqs] | bảng | `id \| must,should,could \| mô tả`; thụt lề `> WHEN … THEN …` |
-| [nfr] | bảng | `id \| perf,sec,a11y,ops,… \| yêu cầu đo được` |
+| [meta] | key: value | `id` `title` `level` (S/M/L/XL) `status` (draft/review/approved/doing/done) `owner` `updated` |
+| [goal] | key: value | `why` (vì sao làm) · `outcome` (kết quả quan sát được) |
+| [context] | `- mục`, `key: value` | ràng buộc, stack, `Giả định: …`, `ref:` tài liệu |
+| [scope] | `in:` / `out:` | trong / ngoài phạm vi |
+| [reqs] | bảng | `id \| must,should,could \| yêu cầu`; dòng con `ac:` |
+| [nfr] | bảng | `id \| perf,sec,a11y,ops,data \| yêu cầu đo được` |
 | [design] | key: value | `overview:` và các ghi chú khác |
-| [components] | bảng | `id \| tên \| vai trò \| phụ thuộc` |
-| [data] | bảng | `entity \| field kiểu cờ, …` (cờ: pk, fk, uniq, null) |
-| [api] | bảng | `METHOD /path \| mô tả \| reqs`; thụt lề: xem dưới |
+| [components] | bảng | `id \| tên \| vai trò \| gọi tới` |
+| [data] | bảng | `bảng \| cột kiểu cờ, …` (cờ: pk, fk, uniq, null) |
+| [api] | bảng | `METHOD /path \| mô tả \| yêu cầu`; dòng con `req:` `res:` `err:` `note:` `file:` |
 | [flow] | `tên: A>B: msg ; …` | các bước tuần tự |
 | [decisions] | bảng | `id \| lựa chọn \| lý do \| phương án đã loại` |
 | [risks] | bảng | `id \| high,med,low \| rủi ro \| cách giảm` |
 | [phases] | bảng | `id \| tên \| mục tiêu` |
-| [tasks] | bảng | `id \| phase \| title \| deps \| reqs \| st`; thụt lề `>` `-` `@` |
+| [tasks] | bảng | `id \| giai đoạn \| việc cần làm \| cần xong trước \| đáp ứng yêu cầu \| trạng thái`; dòng con `check:` `step:` `file:` |
 | [verify] | `- mục` | tiêu chí hoàn thành chung của cả spec |
 | [questions] | bảng | `id \| open,closed \| câu hỏi \| ai trả lời` |
-| [log] | bảng | `ngày \| task \| st \| ghi chú` |
+| [log] | bảng | `ngày \| task \| trạng thái \| ghi chú` |
 | [glossary] | bảng | `thuật ngữ \| nghĩa` |
 
-Trạng thái task (`st`): `todo` `doing` `done` `blocked`. Nhiều ID trong một ô: `T1, T2`.
+Trạng thái task: `todo` `doing` `done` `blocked`. Nhiều ID trong một ô: `T1, T2`.
 
 ## Hợp đồng API
 ```
 POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
-  < header Idempotency-Key: string, tùy chọn
-  < body accountId: uuid, bắt buộc
-  < body period: string "YYYY-MM", bắt buộc
-  > 202 {runId: uuid, status: "PENDING"}
-  ! 400 INVALID_PERIOD · 404 ACCOUNT_NOT_FOUND · 409 RUN_IN_PROGRESS
-  - Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
+  req: header Idempotency-Key: string, tùy chọn
+  req: body accountId: uuid, bắt buộc
+  req: body period: string "YYYY-MM", bắt buộc
+  res: 202 {runId: uuid, status: "PENDING"}
+  err: 400 INVALID_PERIOD · 404 ACCOUNT_NOT_FOUND · 409 RUN_IN_PROGRESS
+  note: Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
 ```
-- `<` dữ liệu vào, luôn ghi vị trí: `path` `query` `header` `body`.
-- `>` phản hồi thành công: `mã {cấu trúc}`.
-- `!` các lỗi: `mã TÊN_LỖI`, cách nhau bằng `·`.
-- `-` xác thực, quyền, idempotency, giới hạn tần suất.
-- `@ api/openapi.yaml#/paths/...` thay cho các dòng trên khi API đã có OpenAPI.
+API đã có OpenAPI: thay các dòng trên bằng `file: api/openapi.yaml#/paths/...`.
 
 ## Task
 ```
 T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | doing
-  @ src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
-  - qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100 (D2)
-  > Mã bị loại khỏi danh mục → lệnh bán hết
-  > Tổng mua ≤ tiền mặt + tiền bán
+  file: src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
+  step: qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100 (D2)
+  check: Mã bị loại khỏi danh mục → lệnh bán hết
+  check: Tổng mua ≤ tiền mặt + tiền bán
 ```
+
+File cũ dùng ký hiệu (`>` `-` `@` `<` `!` `+`) vẫn đọc được; `aspec fmt` đổi chúng sang từ khóa.

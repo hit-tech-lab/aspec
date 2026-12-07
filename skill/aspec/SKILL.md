@@ -27,14 +27,14 @@ Làm lần lượt. Ở mỗi bước, đọc file hướng dẫn tương ứng 
 Tìm hiểu code liên quan, xác định vấn đề thật, chọn cấp (S/M/L/XL), gom câu hỏi cần làm rõ. Tạo file bằng `aspec new <cấp> > specs/<ID>-<tên>.aspec`.
 
 **2. Mục tiêu, phạm vi, yêu cầu** — đọc `references/2-requirements.md`.
-Viết [goal], [context], [scope], [reqs] với tiêu chí chấp nhận, và [nfr] nếu cấp XL.
+Viết [goal], [context], [scope] (`in:` / `out:`), [reqs] với tiêu chí `ac:`, và [nfr] nếu cấp XL.
 Cấp S: chỉ cần [goal], sang thẳng bước 4.
 
 **3. Thiết kế** (cấp L, XL) — đọc `references/3-design.md`.
 Viết [design], [components], [data], [api] kèm hợp đồng request/response, [flow], [decisions], [risks].
 
 **4. Kế hoạch** — đọc `references/4-tasks.md`.
-Viết [phases] (từ cấp L), [tasks] với tiêu chí kiểm chứng cho từng task, và [verify].
+Viết [phases] (từ cấp L), [tasks] với tiêu chí `check:` cho từng task, và [verify].
 
 **5. Kiểm tra và duyệt.**
 Chạy `aspec lint <file>` tới khi không còn dòng bắt đầu bằng `E`. Đặt `status: review`, tóm tắt spec cho người dùng trong vài dòng, rồi chờ.

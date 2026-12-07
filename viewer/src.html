@@ -601,7 +601,7 @@ function openTask(id) {
       ${pendSt === 'done' && ac.length ? `<div class="sm">Chỉ chuyển sang Xong khi đã kiểm chứng đủ ${ac.length} tiêu chí của task.</div>` : ''}${pendSt === 'blocked' ? '<div class="sm">Nhớ ghi lý do vào [log] để người khác biết vì sao bị chặn.</div>' : ''}
       <div class="acts"><button data-cf="0">Hủy</button><button class="go ${pendSt}" data-cf="1">${ic(ST_IC[pendSt])}Xác nhận: ${ST_VI[pendSt]}</button></div></div>` : ''}
     <div class="tcols"><div>
-      ${ac.length ? `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul></div>` : `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><span class="sm" style="color:var(--bad)">Chưa có tiêu chí — thêm dòng "> ..." dưới task</span></div>`}
+      ${ac.length ? `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul></div>` : `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><span class="sm" style="color:var(--bad)">Chưa có tiêu chí — thêm dòng "check: …" dưới task</span></div>`}
       ${st.length ? `<div class="blk"><h3>${ic('list')}Các bước</h3><ol class="stp">${st.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ol></div>` : ''}
       ${reqs.length ? `<div class="blk"><h3>${ic('req')}Đáp ứng yêu cầu</h3><div style="display:grid;gap:10px">${reqs.map((r) => `<div class="card" style="box-shadow:none;padding:12px 14px"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || r.kind || '')}</span></div><div style="font-weight:600">${fmt(r.text)}</div>${r.sub.filter((x) => x.k === '>').length ? `<ul class="ac">${r.sub.filter((x) => x.k === '>').map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>` : ''}
     </div><div>
@@ -1064,25 +1064,28 @@ const GATE = { S: 'Không cần duyệt trước', M: 'Duyệt [reqs]', L: 'Duy�
 $('#stdBody').innerHTML = `<h3>Quy trình chung (mọi công cụ, mọi agent)</h3>
   <ol class="steps"><li><b>Phân cấp</b> — trả lời 5 câu hỏi → S, M, L hoặc XL.</li><li><b>Làm rõ</b> — agent hỏi lại chỗ mơ hồ, ghi vào [questions].</li>
   <li><b>Yêu cầu</b> — [goal] [scope] [reqs]: viết CÁI GÌ, mỗi yêu cầu có tiêu chí WHEN … THEN ….</li><li><b>Thiết kế</b> — [design] [components] [data] [api] [flow] [decisions]: viết LÀM SAO.</li>
-  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có tiêu chí kiểm chứng <code>&gt;</code>.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
-  <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>&gt;</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
+  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có tiêu chí <code>check:</code>.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
+  <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>check:</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
   <h3 class="sub">Mục bắt buộc theo cấp</h3>
   <div class="tbl"><table><thead><tr><th>Cấp</th><th>Thêm mục</th><th>Cổng duyệt</th></tr></thead><tbody>${A.LEVELS.map((l) => `<tr><td><b>${LV_VI[l]}</b></td><td>${A.REQUIRED[l].map((x) => esc(SEC_VI[x] || x)).join('<br>')}</td><td>${GATE[l]}</td></tr>`).join('')}</tbody></table></div>
   <h3 class="sub">Cú pháp</h3>
-<pre>[section]                 // mở mục; // là chú thích
-key: value                // meta, goal, context, design
-- gạch đầu dòng           // context, verify
-+ trong / - ngoài         // scope
-ID | cột | cột            // bảng, cột cố định theo mục; ô trống = -
-  > WHEN x THEN y         // thụt lề: tiêu chí chấp nhận / tiêu chí kiểm chứng của task
-  - bước làm              // thụt lề dưới task: các bước
-  @ src/File.java#method  // thụt lề dưới task: file (và hàm) sẽ sửa
-ten: A>B: msg ; B>C: msg  // flow
-POST /api/x | mô tả | R1  // [api], dòng thụt lề bên dưới:
-  < body field: kiểu       //   vào: path | query | header | body
-  > 200 {id: uuid}        //   phản hồi
-  ! 400 INVALID · 404 X   //   lỗi
-  @ api/openapi.yaml#...  //   hoặc trỏ tới OpenAPI</pre>
+<pre>[section]                    // mở mục; // là chú thích
+key: value                   // meta, goal, context, design
+- gạch đầu dòng              // context, verify
+in: … / out: …               // scope: trong / ngoài phạm vi
+// id | cột | cột            // hàng tiêu đề của mục dạng bảng
+ID | cột | cột               // một dòng bảng; ô trống = -
+  ac: WHEN x THEN y          // dòng con của yêu cầu: tiêu chí chấp nhận
+  check: …                   // dòng con của task: tiêu chí kiểm chứng
+  step: …                    // dòng con của task: bước làm
+  file: src/File.java#ham    // dòng con của task: file (và hàm) sẽ sửa
+ten: A>B: msg ; B>C: msg     // flow
+POST /api/x | mô tả | R1     // [api], dòng con:
+  req: body field: kiểu      //   vào: path | query | header | body
+  res: 200 {id: uuid}        //   phản hồi
+  err: 400 INVALID · 404 X   //   lỗi
+  note: …                    //   xác thực, quyền, ghi chú
+  file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI</pre>
   <div class="tbl"><table><thead><tr><th>Mục</th><th>Cột</th></tr></thead><tbody>${Object.entries(A.COLS).map(([k, v]) => `<tr><td class="mono">[${k}]</td><td class="mono sm">${v.join(' | ')}</td></tr>`).join('')}</tbody></table></div>`;
 $('#bStd').onclick = () => $('#dStd').showModal();
 

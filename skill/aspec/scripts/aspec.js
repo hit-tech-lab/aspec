@@ -65,7 +65,7 @@ switch (cmd) {
     const [id, ...note] = args; task(id);
     src = A.setTask(src, id, 'done');
     src = A.appendTo(src, 'log', `${today()} | ${id} | done | ${note.join(' ') || '-'}`);
-    fs.writeFileSync(file, src); const n = A.next(A.parse(src))[0];
+    fs.writeFileSync(file, A.fmt(src)); const n = A.next(A.parse(src))[0];
     console.log(`${id} -> done, logged` + (n ? ` | next: ${n.id} ${n.title}` : ' | no task ready')); break;
   }
   case 'lint': {
@@ -92,12 +92,12 @@ switch (cmd) {
     const [id, st] = args; if (!A.TASK_ST.includes(st)) die('st: ' + A.TASK_ST.join('|'));
     task(id); const before = doc.meta.status;
     src = A.setTask(src, id, st);
-    fs.writeFileSync(file, src); console.log(`${id} -> ${st}` + (A.parse(src).meta.status !== before ? ' (spec status -> doing)' : '')); break;
+    fs.writeFileSync(file, A.fmt(src)); console.log(`${id} -> ${st}` + (A.parse(src).meta.status !== before ? ' (spec status -> doing)' : '')); break;
   }
   case 'log': {
     const [id, st, ...note] = args;
     src = A.appendTo(src, 'log', `${today()} | ${id || '-'} | ${st || '-'} | ${note.join(' ') || '-'}`);
-    fs.writeFileSync(file, src); console.log('logged'); break;
+    fs.writeFileSync(file, A.fmt(src)); console.log('logged'); break;
   }
   case 'stat': {
     const s = A.stats(doc), e = A.lint(doc, { archived }).filter((x) => x.sev === 'err').length;
