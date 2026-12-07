@@ -29,7 +29,7 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 1. Mỗi yêu cầu (từ cấp M) có ít nhất một `ac: WHEN … THEN …`. Tiêu chí được đánh số theo thứ tự: `ac` thứ 2 của R3 là **R3.2**.
 2. Mỗi task có ít nhất một `check:`. Check kiểm một tiêu chí thì ghi số tiêu chí ở đầu: `check: (R3.2) Chênh lệch dưới 1 lô → không đặt lệnh`.
 3. Mỗi tiêu chí `must` phải được kiểm ở đâu đó: bởi một test case trong [tests] hoặc một `check:` ghi số của nó (`should` thiếu thì cảnh báo).
-4. Spec có [api] hoặc [flow] thì phải có [tests], và có một task chạy chúng: `Viết và chạy test e2e theo [tests]`.
+4. Spec có [api] hoặc [flow] thì phải có [tests], và có một task chạy chúng: `Thực hiện test e2e theo [tests]`.
 5. Mỗi yêu cầu `must` có task thực hiện; phụ thuộc giữa task không có vòng; ID nhắc tới phải tồn tại.
 6. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
 

@@ -86,6 +86,6 @@ T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | d
 ```
 TC2 | R4.1, R5.1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST rồi GET run | status FAILED; 2 trade_tx đã lưu
 ```
-`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6. Task chạy test case: `Viết và chạy test e2e theo [tests]`.
+`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6. Task chạy test case: `Thực hiện test e2e theo [tests]`.
 
 File cũ dùng ký hiệu (`>` `-` `@` `<` `!` `+`) vẫn đọc được; `aspec fmt` đổi chúng sang từ khóa.

@@ -52,7 +52,7 @@ Quy tắc chia:
 5. Không có task mơ hồ ("Refactor", "Hoàn thiện", "Viết test" chung chung). Test đơn vị và tích hợp đi kèm từng task.
 6. **Task e2e**: khi có [tests], thêm một task sau các task dựng API/luồng:
    ```
-   T10 | P3 | Viết và chạy test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
+   T10 | P3 | Thực hiện test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
      check: Mọi test case trong [tests] pass
    ```
    Nhiều nhóm test case làm ở nhiều phiên thì tách nhiều task e2e, mỗi task ghi test case nó chạy: `check: TC1–TC3 pass`.

@@ -193,7 +193,7 @@
     });
     var needTests = rows(doc, 'api').some(function (a) { return /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig); }) || rows(doc, 'flow').length > 0;
     if (needTests && !tests.length) add('err', 'Spec có [api] hoặc [flow] nên cần mục [tests] với ít nhất 1 test case chạy qua API/cả luồng', (doc.sec.api || doc.sec.flow).line);
-    if (tests.length && tasks.length && !tasks.some(isTestRunner)) add('warn', 'Chưa có task chạy các test case trong [tests] — thêm task "Viết và chạy test e2e theo [tests]"', doc.sec.tests.line);
+    if (tests.length && tasks.length && !tasks.some(isTestRunner)) add('warn', 'Chưa có task chạy các test case trong [tests] — thêm task "Thực hiện test e2e theo [tests]"', doc.sec.tests.line);
     tasks.forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (!refOk(r)) add('warn', t.id + ': check trỏ tới tiêu chí ' + r + ' không tồn tại', x.line); }); });
       ((t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')).match(/\bTC\d+\b/g) || []).forEach(function (c) { if (ids[c] !== 'tests') add('warn', t.id + ': test case ' + c + ' không tồn tại', t.line); }); });
     if (tasks.length) {
@@ -374,7 +374,7 @@
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
     if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo').replace('  > Tiêu chí để biết task đã đúng', '  > (R1.1) Tiêu chí để biết task đã đúng');
-    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | Viết và chạy test e2e theo [tests] | T1 | R1 | todo\n  > Mọi test case trong [tests] pass\n');
+    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | Thực hiện test e2e theo [tests] | T1 | R1 | todo\n  > Mọi test case trong [tests] pass\n');
     return fmt(s);
   }
 

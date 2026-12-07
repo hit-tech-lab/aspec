@@ -179,7 +179,7 @@ T9 | P3 | Cảnh báo khi một lần chạy thất bại | T7 | R4 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceAlerts.java
   step: Gửi sự kiện RebalanceFailed kèm run_id và danh sách lệnh đã khớp
   check: (R4.1) Run FAILED → phát đúng 1 sự kiện RebalanceFailed kèm run_id và lệnh đã khớp
-T10 | P3 | Viết và chạy test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
+T10 | P3 | Thực hiện test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
   file: src/test/java/com/itracker/rebalance/RebalanceE2ETest.java
   step: Postgres thật (Testcontainers) + broker sandbox; gọi API như client thật
   check: Mọi test case trong [tests] pass
