@@ -22,17 +22,17 @@ Viết thụt lề ngay dưới dòng bảng mà nó thuộc về. Mỗi dòng b
 | `file:` | task, API | file (và `#hàm`) sẽ sửa; với API là đường dẫn OpenAPI |
 | `req:` | API | dữ liệu vào: `vị trí tên: kiểu`, vị trí là path/query/header/body |
 | `res:` | API | phản hồi thành công: `mã {cấu trúc}` |
-| `err:` | API | mỗi lỗi một dòng: `mã TÊN_LỖI — khi nào xảy ra`; với message/job: `tình huống → cách xử lý` |
+| `err:` | API | mỗi lỗi một dòng: `<mã HTTP> <mã lỗi> — <khi nào xảy ra>`, mã lỗi chữ hoặc số; với message/job: `tình huống → cách xử lý` |
 | `note:` | mọi nơi | ghi chú: xác thực, quyền, giới hạn… |
 
 ## Hàng tiêu đề
 Mỗi mục dạng bảng có một hàng tiêu đề bắt đầu bằng `//` ngay dưới tên mục:
 ```
 [components]
-// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)
+// id | name | role | calls (ids of components it depends on)
 C1 | RebalanceJob | Điều phối các bước | C2, C3
 ```
-`aspec new` tạo sẵn các hàng này. `aspec fmt <file>` thêm hàng còn thiếu và chuẩn hóa hàng đã có; các lệnh CLI ghi file (`set`, `done`, `log`) cũng tự làm việc này.
+Hàng tiêu đề viết bằng tiếng Anh. `aspec new` tạo sẵn các hàng này. `aspec fmt <file>` thêm hàng còn thiếu và chuẩn hóa hàng đã có; các lệnh CLI ghi file (`set`, `done`, `log`) cũng tự làm việc này.
 
 ## Các mục và cột
 

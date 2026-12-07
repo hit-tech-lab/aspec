@@ -16,7 +16,7 @@ Bắt buộc khi spec có [api] hoặc [flow]; không có thì bỏ mục này, 
 Viết **sau thiết kế**: cần [api] và [flow] để biết đầu vào và kết quả cụ thể. **Xếp theo điểm vào**: test case của cùng một điểm vào đứng liền nhau, theo thứ tự các dòng trong [api].
 ```
 [tests]
-// id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi
+// id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected
 TC1 | R1.2 | Kỳ 2026-12 chưa có danh mục; POST /api/rebalance/runs {period: "2026-12"}; GET /api/rebalance/runs/{id} | POST 202; GET → status SKIPPED; không có trade_tx
 TC2 | R4.1, R5.1, K1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; 2 trade_tx đã lưu; có 1 sự kiện RebalanceFailed
 TC3 | R6 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | Trả run cũ; số trade_tx không đổi

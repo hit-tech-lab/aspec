@@ -50,7 +50,7 @@ POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
   note: Bearer token, quyền portfolio:write
 ```
 - Trường vào ghi vị trí (path/query/header/body), kiểu, bắt buộc, mặc định.
-- **Mỗi lỗi một dòng `err:`**: mã HTTP, mã lỗi máy đọc được, và **khi nào xảy ra** — `err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING`. Thiếu phần "khi nào" thì lint báo lỗi. Mỗi lỗi quan trọng sẽ thành một test case.
+- **Mỗi lỗi một dòng**: `err: <mã HTTP> <mã lỗi> — <khi nào xảy ra>`. Mã lỗi là chữ hoặc số tùy quy ước của repo (`RUN_IN_PROGRESS`, `10023`), có thể bỏ trống. Ví dụ: `err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING`. Dấu `—` có thể thay bằng ` - `. Thiếu phần "khi nào" thì lint báo lỗi. Mỗi lỗi quan trọng sẽ thành một test case.
 - **Sửa API đang có** cũng phải ghi vào [api] (đầy đủ hợp đồng mới), kèm `note:` nói rõ thay đổi gì. Không đổi hành vi đang có người dùng mà không có phương án tương thích; bắt buộc đổi thì ghi [decisions] và [risks].
 - Nhiều endpoint: viết OpenAPI trong repo, trỏ `file: api/openapi.yaml#/paths/...`.
 

@@ -20,7 +20,7 @@ in: Chi tiết một lần chạy: lệnh mua/bán, tài sản trước và sau
 out: Chạy rebalance thủ công từ giao diện
 
 [reqs]
-// id | mức (must/should/could) | yêu cầu — dòng con: ac: WHEN … THEN …
+// id | priority (must/should/could) | requirement — sub-lines: ac: WHEN … THEN …
 R1 | must | Xem danh sách các lần rebalance mới nhất trước
   ac: WHEN mở trang THEN thấy 12 kỳ gần nhất với trạng thái và thời gian chạy
 R2 | must | Xem chi tiết một lần chạy
@@ -29,7 +29,7 @@ R3 | should | Lần chạy thất bại được làm nổi bật
   ac: WHEN status = FAILED THEN dòng có nhãn đỏ và lý do lỗi
 
 [tasks]
-// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm
+// id | phase | title | depends on | reqs | status (todo/doing/done/blocked) — sub-lines: check: · step: · file: path#method
 T1 | - | Trang danh sách các lần chạy | - | R1 | todo
   file: web/src/pages/rebalance/RunsPage.tsx
   check: (R1.1) Hiện 12 kỳ gần nhất, mới nhất ở trên cùng

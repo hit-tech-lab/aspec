@@ -18,16 +18,16 @@ in: Lấy giá đóng cửa theo lô mã
 out: Giá lịch sử trước năm 2024
 
 [reqs]
-// id | mức (must/should/could) | yêu cầu — dòng con: ac: WHEN … THEN …
+// id | priority (must/should/could) | requirement — sub-lines: ac: WHEN … THEN …
 R1 | must | Lưu giá đóng cửa cho mọi mã đang theo dõi
   ac: WHEN 15:30 ngày giao dịch THEN có giá đóng cửa của tất cả mã
 R2 | must | Thử lại khi nhà cung cấp lỗi
 
 [tasks]
-// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm
+// id | phase | title | depends on | reqs | status (todo/doing/done/blocked) — sub-lines: check: · step: · file: path#method
 T1 | - | Job lấy giá đóng cửa theo lô | - | R1 | todo
   check: (R1.1) Sau khi job chạy, mọi mã đang theo dõi đều có giá đóng cửa của ngày
 
 [questions]
-// id | open/closed | câu hỏi | ai trả lời
+// id | open/closed | question | who answers
 Q1 | open | Ngày nghỉ lễ lấy lịch từ đâu? | PO

@@ -26,20 +26,20 @@
   function kwFor(sec, k) { return (KW_OUT[sec] || KW_OUT.reqs)[k] || 'note'; }
   // Header row written under every table section so a file explains itself.
   var HEADERS = {
-    reqs: '// id | mức (must/should/could) | yêu cầu — dòng con: ac: WHEN … THEN …',
-    nfr: '// id | loại (perf/sec/a11y/ops/data) | yêu cầu đo được',
-    components: '// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)',
-    data: '// bảng | cột kiểu cờ (pk/fk/uniq/null), …',
-    api: '// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: mã TÊN_LỖI — khi nào (mỗi lỗi một dòng) · note: ghi chú · file: OpenAPI/AsyncAPI',
-    flow: '// tên luồng: A>B: thông điệp ; B>C: …',
-    decisions: '// id | lựa chọn | lý do | phương án đã loại',
-    risks: '// id | mức (high/med/low) | rủi ro | cách giảm',
-    questions: '// id | open/closed | câu hỏi | ai trả lời',
-    phases: '// id | tên | mục tiêu',
-    tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm',
-    tests: '// id | kiểm tiêu chí (R1.1, R2, K1…) | đầu vào (dữ liệu có sẵn + điểm vào được gọi) | kết quả mong đợi',
-    log: '// ngày | task | trạng thái | ghi chú',
-    glossary: '// thuật ngữ | nghĩa'
+    reqs: '// id | priority (must/should/could) | requirement — sub-lines: ac: WHEN … THEN …',
+    nfr: '// id | kind (perf/sec/a11y/ops/data) | measurable requirement',
+    components: '// id | name | role | calls (ids of components it depends on)',
+    data: '// table | column type flags (pk/fk/uniq/null), …',
+    api: '// entry: METHOD /path · CONSUME topic · PUBLISH topic · JOB name | description | reqs — sub-lines: req: location name: type · res: result · err: <http status> <error code> — when it happens (one per line) · note: · file: OpenAPI/AsyncAPI',
+    flow: '// flow name: A>B: message ; B>C: …',
+    decisions: '// id | choice | why | rejected alternatives',
+    risks: '// id | level (high/med/low) | risk | mitigation',
+    questions: '// id | open/closed | question | who answers',
+    phases: '// id | name | goal',
+    tasks: '// id | phase | title | depends on | reqs | status (todo/doing/done/blocked) — sub-lines: check: · step: · file: path#method',
+    tests: '// id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected',
+    log: '// date | task | status | note',
+    glossary: '// term | meaning'
   };
   var KV = ['meta', 'goal', 'context', 'design', 'flow', 'verify', 'scope'];
   var LEVELS = ['S', 'M', 'L', 'XL'];
@@ -214,7 +214,7 @@
     rows(doc, 'api').forEach(function (a) {
       if (lvlIdx < 2 || !ENTRY.test(a.sig)) return;
       var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); }, http = /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig), msg = /^(CONSUME|PUBLISH)\s/i.test(a.sig);
-      if (http) errItems(a).forEach(function (e) { if (e.status && !e.when) add('err', a.sig + ': lỗi ' + e.status + (e.code ? ' ' + e.code : '') + ' chưa ghi khi nào xảy ra — viết: err: ' + e.status + ' ' + (e.code || 'MA_LOI') + ' — tình huống gây lỗi (mỗi lỗi một dòng)', e.line); });
+      if (http) errItems(a).forEach(function (e) { if (e.status && !e.when) add('err', a.sig + ': lỗi ' + e.status + (e.code ? ' ' + e.code : '') + ' chưa ghi khi nào xảy ra — viết: err: <mã HTTP> <mã lỗi> — <khi nào xảy ra>, mỗi lỗi một dòng', e.line); });
       if (!k('@') && http && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
       if (!k('@') && !http && !/^PUBLISH/i.test(a.sig) && (!k('>') || !k('!'))) add('err', a.sig + ': cần kết quả (res: …) và cách xử lý lỗi (err: thử lại, DLQ, trạng thái lỗi…)', a.line);
       if (!k('@') && (/^(POST|PUT|PATCH)\s/i.test(a.sig) || msg) && !k('<')) add('warn', a.sig + ': nên mô tả dữ liệu vào (req: ' + (msg ? 'payload' : 'body') + ' tên: kiểu)', a.line);
@@ -277,12 +277,15 @@
     return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + path + '(?![\\w/{-])');
   }
   // "err: 400 INVALID_PERIOD — period thiếu hoặc sai dạng" → {status, code, when}. Old "400 A · 404 B" lists still split.
+  // "err: 400 INVALID_PERIOD — when …" → {status, code, when}. The code is any token (INVALID_PERIOD, 10023, E-1001) or absent.
   function errItems(a) {
     var out = [];
     a.sub.filter(function (x) { return x.k === '!'; }).forEach(function (x) {
       x.text.split(/\s+·\s+/).forEach(function (t) {
-        var m = t.match(/^(\d{3})?\s*([A-Z][A-Z0-9_]{2,})?\s*(?:[—–:]|\s-\s)?\s*(.*)$/);
-        out.push({ status: m[1] || '', code: m[2] || '', when: (m[3] || '').trim(), raw: t, line: x.line });
+        var parts = t.split(/\s+[—–]\s+|\s+-\s+/), head = parts.shift().trim(), when = parts.join(' — ').trim();
+        var m = head.match(/^(\d{3})(?:\s+(\S+))?\s*$/);
+        if (m) out.push({ status: m[1], code: m[2] || '', when: when, raw: t, line: x.line });
+        else out.push({ status: '', code: '', when: when ? head + ' — ' + when : head, raw: t, line: x.line });
       });
     });
     return out;
