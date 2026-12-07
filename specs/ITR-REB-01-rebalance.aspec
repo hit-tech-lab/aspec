@@ -71,31 +71,35 @@ holding | account_id uuid, symbol varchar(10), qty bigint, avg_price numeric(19,
 trade_tx | id uuid pk, run_id uuid fk, symbol varchar(10), side BUY/SELL, qty bigint, price numeric(19,4), status varchar(16)
 
 [api]
-// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: lỗi · note: ghi chú · file: OpenAPI/AsyncAPI
+// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: mã TÊN_LỖI — khi nào (mỗi lỗi một dòng) · note: ghi chú · file: OpenAPI/AsyncAPI
 POST /api/rebalance/runs | Tạo một lần chạy rebalance cho kỳ | R1, R6
   req: header Idempotency-Key: string, tùy chọn
   req: body accountId: uuid, bắt buộc
   req: body period: string "YYYY-MM", bắt buộc
   res: 202 {runId: uuid, status: "PENDING"}
   res: 200 {runId, status} — kỳ đã chạy rồi, trả lại run cũ (R6)
-  err: 400 INVALID_PERIOD · 404 ACCOUNT_NOT_FOUND · 409 RUN_IN_PROGRESS
+  err: 400 INVALID_PERIOD — thiếu period hoặc không đúng dạng YYYY-MM
+  err: 404 ACCOUNT_NOT_FOUND — accountId không tồn tại
+  err: 403 FORBIDDEN — token không có quyền portfolio:write với account này
+  err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING
   note: Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
 GET /api/rebalance/runs | Danh sách các lần chạy, mới nhất trước | R5
   req: query accountId: uuid, bắt buộc
   req: query limit: int, mặc định 12, tối đa 100
   res: 200 {items: [{runId, period, status, createdAt}], nextCursor: string | null}
-  err: 400 INVALID_LIMIT
+  err: 400 INVALID_LIMIT — limit nhỏ hơn 1 hoặc lớn hơn 100
   note: Bearer token, quyền portfolio:read
 GET /api/rebalance/runs/{id} | Xem kết quả một lần chạy | R5
   req: path id: uuid
   res: 200 {runId, period, status, orders: [{symbol, side, qty, price, status}], holdings: [{symbol, qty, weight}]}
-  err: 404 RUN_NOT_FOUND · 403 FORBIDDEN
+  err: 404 RUN_NOT_FOUND — không có run với id này
+  err: 403 FORBIDDEN — run thuộc account mà token không có quyền đọc
   note: Bearer token, quyền portfolio:read
 
 JOB rebalance-monthly | Chạy rebalance cho mọi account có danh mục, mỗi kỳ một lần | R1, R6
   req: config cron: ${itracker.rebalance.cron}, mặc định 08:00 ngày giao dịch đầu tháng
   res: mỗi account một run của kỳ: COMPLETED | FAILED | SKIPPED
-  err: run FAILED → PUBLISH rebalance.failed; account khác vẫn chạy tiếp
+  err: Run của một account FAILED → PUBLISH rebalance.failed, các account khác vẫn chạy tiếp
 PUBLISH rebalance.failed | Báo một lần chạy thất bại cho bộ phận vận hành | R4
   req: key accountId
   req: payload {runId: uuid, period: string, error: string, filledOrders: [{symbol, side, qty, price}]}

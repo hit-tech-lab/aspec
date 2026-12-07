@@ -31,7 +31,7 @@ C4 | OrderPlanner | So danh mục cũ/mới, sinh lệnh (hàm thuần, không I
 ```
 Mỗi thành phần một trách nhiệm. Phụ thuộc một chiều, không vòng. Tách logic tính toán khỏi I/O — phần logic có unit test riêng, phần I/O có integration test riêng. Thành phần có sẵn ghi "(có sẵn)".
 
-## [api] — điểm vào và đầu ra
+## [api] — API, message, job
 Mọi chỗ bên ngoài kích hoạt hệ thống hoặc nhận kết quả từ nó. Hợp đồng đầy đủ trước khi chia task; test case và task đều xếp theo các dòng này.
 | Loại | Dòng | `req:` vị trí |
 |---|---|---|
@@ -45,10 +45,12 @@ Với CONSUME và JOB: `res:` là kết quả xử lý, `err:` là cách xử l�
 POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
   req: body period: string "YYYY-MM", bắt buộc
   res: 202 {runId: uuid, status: "PENDING"}
-  err: 400 INVALID_PERIOD · 409 RUN_IN_PROGRESS
+  err: 400 INVALID_PERIOD — thiếu period hoặc không đúng dạng YYYY-MM
+  err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING
   note: Bearer token, quyền portfolio:write
 ```
-- Trường vào ghi vị trí (path/query/header/body), kiểu, bắt buộc, mặc định. Mọi lỗi có mã máy đọc được.
+- Trường vào ghi vị trí (path/query/header/body), kiểu, bắt buộc, mặc định.
+- **Mỗi lỗi một dòng `err:`**: mã HTTP, mã lỗi máy đọc được, và **khi nào xảy ra** — `err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING`. Thiếu phần "khi nào" thì lint báo lỗi. Mỗi lỗi quan trọng sẽ thành một test case.
 - **Sửa API đang có** cũng phải ghi vào [api] (đầy đủ hợp đồng mới), kèm `note:` nói rõ thay đổi gì. Không đổi hành vi đang có người dùng mà không có phương án tương thích; bắt buộc đổi thì ghi [decisions] và [risks].
 - Nhiều endpoint: viết OpenAPI trong repo, trỏ `file: api/openapi.yaml#/paths/...`.
 

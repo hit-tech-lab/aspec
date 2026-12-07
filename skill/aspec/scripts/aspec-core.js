@@ -30,7 +30,7 @@
     nfr: '// id | loại (perf/sec/a11y/ops/data) | yêu cầu đo được',
     components: '// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)',
     data: '// bảng | cột kiểu cờ (pk/fk/uniq/null), …',
-    api: '// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: lỗi · note: ghi chú · file: OpenAPI/AsyncAPI',
+    api: '// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: mã TÊN_LỖI — khi nào (mỗi lỗi một dòng) · note: ghi chú · file: OpenAPI/AsyncAPI',
     flow: '// tên luồng: A>B: thông điệp ; B>C: …',
     decisions: '// id | lựa chọn | lý do | phương án đã loại',
     risks: '// id | mức (high/med/low) | rủi ro | cách giảm',
@@ -214,6 +214,7 @@
     rows(doc, 'api').forEach(function (a) {
       if (lvlIdx < 2 || !ENTRY.test(a.sig)) return;
       var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); }, http = /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig), msg = /^(CONSUME|PUBLISH)\s/i.test(a.sig);
+      if (http) errItems(a).forEach(function (e) { if (e.status && !e.when) add('err', a.sig + ': lỗi ' + e.status + (e.code ? ' ' + e.code : '') + ' chưa ghi khi nào xảy ra — viết: err: ' + e.status + ' ' + (e.code || 'MA_LOI') + ' — tình huống gây lỗi (mỗi lỗi một dòng)', e.line); });
       if (!k('@') && http && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
       if (!k('@') && !http && !/^PUBLISH/i.test(a.sig) && (!k('>') || !k('!'))) add('err', a.sig + ': cần kết quả (res: …) và cách xử lý lỗi (err: thử lại, DLQ, trạng thái lỗi…)', a.line);
       if (!k('@') && (/^(POST|PUT|PATCH)\s/i.test(a.sig) || msg) && !k('<')) add('warn', a.sig + ': nên mô tả dữ liệu vào (req: ' + (msg ? 'payload' : 'body') + ' tên: kiểu)', a.line);
@@ -274,6 +275,17 @@
     if (!/^(GET|POST|PUT|PATCH|DELETE)$/i.test(m[1])) return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + m[2].replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '(?![\\w.-])');
     var path = m[2].split(/(\{[^}]*\})/).map(function (p) { return /^\{/.test(p) ? '(?:\\{[^}]*\\}|[^\\s/?{}]+)' : p.replace(/[.*+?^$()|[\]\\]/g, '\\$&'); }).join('');
     return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + path + '(?![\\w/{-])');
+  }
+  // "err: 400 INVALID_PERIOD — period thiếu hoặc sai dạng" → {status, code, when}. Old "400 A · 404 B" lists still split.
+  function errItems(a) {
+    var out = [];
+    a.sub.filter(function (x) { return x.k === '!'; }).forEach(function (x) {
+      x.text.split(/\s+·\s+/).forEach(function (t) {
+        var m = t.match(/^(\d{3})?\s*([A-Z][A-Z0-9_]{2,})?\s*(?:[—–:]|\s-\s)?\s*(.*)$/);
+        out.push({ status: m[1] || '', code: m[2] || '', when: (m[3] || '').trim(), raw: t, line: x.line });
+      });
+    });
+    return out;
   }
   function isWrite(sig) { return /^(POST|PUT|PATCH|DELETE|CONSUME|JOB)\s/i.test(sig); }
   function isOut(sig) { return /^PUBLISH\s/i.test(sig); }
@@ -402,7 +414,7 @@
   var TPL = {
     S: '[meta]\nid: FIX-01\ntitle: Mô tả ngắn việc cần làm\nlevel: S\nstatus: draft\nowner: \nupdated: {{today}}\n\n[goal]\nwhy: Vì sao cần làm\noutcome: Thế nào là xong\n\n[tasks]\n// id | phase | title | deps | reqs | st — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm\nT1 | - | Việc cần làm | - | - | todo\n  > Tiêu chí để biết task đã đúng\n',
     M: '\n[context]\n- Stack / thư viện chính\n- Ràng buộc quan trọng\nref: đường/dẫn/tài-liệu.md\n\n[scope]\n+ Trong phạm vi\n- Ngoài phạm vi\n\n[reqs]\n// id | must|should|could | mô tả\nR1 | must | Người dùng có thể ...\n  > WHEN ... THEN ...\n',
-    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\ntao-x: Client>Controller: POST /api/x ; Controller>Service: xử lý ; Service>DB: lưu\n\n[tests]\nTC1 | R1.1 | Dữ liệu có sẵn; POST /api/x {field: giá trị cụ thể} | 200; dữ liệu đã lưu trong DB\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
+    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT — field thiếu hoặc sai kiểu\n  ! 404 NOT_FOUND — không tìm thấy x theo id\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\ntao-x: Client>Controller: POST /api/x ; Controller>Service: xử lý ; Service>DB: lưu\n\n[tests]\nTC1 | R1.1 | Dữ liệu có sẵn; POST /api/x {field: giá trị cụ thể} | 200; dữ liệu đã lưu trong DB\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
     XL: '\n[nfr]\n// id | perf|sec|a11y|ops | yêu cầu đo được\nN1 | perf | p95 < 300ms\n\n[questions]\n// id | open|closed | câu hỏi | ai trả lời\nQ1 | open | Câu hỏi còn mở? | PO\n\n[log]\n// ngày | task | st | ghi chú\n{{today}} | - | - | Khởi tạo spec\n'
   };
   // Put the standard header row under every table section (replaces an existing header-like comment).
@@ -436,6 +448,6 @@
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover, testEntry: testEntry, testRunners: testRunners, tcIds: tcIds, ENTRY: ENTRY };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, errItems: errItems, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover, testEntry: testEntry, testRunners: testRunners, tcIds: tcIds, ENTRY: ENTRY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);

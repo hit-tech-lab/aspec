@@ -180,6 +180,7 @@ a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;backg
 .flist .body{font-family:"Geist Mono",monospace;font-size:12.5px;overflow-wrap:anywhere;flex:1;min-width:0}
 .code{font:700 11.5px "Geist Mono",monospace;padding:2px 7px;border-radius:6px;flex:none}
 .c2{background:var(--done-s);color:var(--done)}.c3{background:var(--info-s);color:var(--info)}.c4{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.c5{background:var(--bad-s);color:var(--bad)}
+.etbl{margin-top:6px}.etbl td{padding:8px 12px;font-size:14px;vertical-align:top}.etbl td:first-child{width:1%;white-space:nowrap}.etbl td:nth-child(2){width:1%;white-space:nowrap;font-size:12.5px;font-weight:600}.etbl .miss{color:var(--bad);font-size:13px}
 .errs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
 .errs .err{display:inline-flex;gap:6px;align-items:center;font:500 12.5px "Geist Mono",monospace;padding:4px 8px 4px 4px;border-radius:8px;border:1px solid var(--line)}
 .errs .err b{padding:1px 6px;border-radius:5px;font-size:11.5px}
@@ -326,13 +327,14 @@ details.grp>summary{list-style:none;cursor:pointer}details.grp>summary::-webkit-
 </style>
 
 <style>
-#ed{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--card);border-left:1px solid var(--line);z-index:50;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+#ed{position:fixed;top:0;right:0;bottom:0;width:min(var(--edw,560px),100vw);background:var(--card);border-left:1px solid var(--line);z-index:50;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
 #ed.on{transform:none;visibility:visible}
 #ed .eh{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
 #ed .eh span{margin-right:auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ed .eh button{min-height:36px;padding:0 10px}
 #src{flex:1;width:100%;border:0;resize:none;padding:16px;background:var(--card);color:var(--ink);font-size:13.5px;line-height:1.6;tab-size:2;white-space:pre;outline:none}
 #ed .ef{padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
-@media(min-width:1180px){body.edon{padding-right:560px}}
+@media(min-width:1180px){body.edon{padding-right:var(--edw,560px)}}
+#edGrip{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:col-resize;z-index:2;touch-action:none}#edGrip::after{content:"";position:absolute;left:4px;top:50%;width:3px;height:44px;margin-top:-22px;border-radius:3px;background:var(--line2);transition:background .15s}#edGrip:hover::after,#edGrip.on::after{background:var(--info)}body.edrag{cursor:col-resize;user-select:none}body.edrag #ed{transition:none}
 dialog{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:0;width:min(780px,94vw);max-height:90vh;box-shadow:0 40px 100px -20px rgba(0,0,0,.45);overflow:auto;overflow-x:hidden}
 dialog[open]{animation:pop .24s cubic-bezier(.2,.8,.2,1)}
 dialog::backdrop{background:rgba(10,12,15,.5);backdrop-filter:blur(3px)}
@@ -377,6 +379,7 @@ ol.stp li::before{content:counter(s);position:absolute;left:10px;top:8px;width:2
 </style>
 
 <aside id="ed" aria-label="Soạn nguồn">
+  <div id="edGrip" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng · nhấp đúp để về mặc định"></div>
   <div class="eh"><span id="edName">Nguồn .aspec</span><button id="bCopy" title="Copy toàn bộ nguồn"><svg class="ic" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button><button id="bDl" title="Tải file .aspec">Tải về</button><button id="bFmt" title="Đặt updated = hôm nay">Hôm nay</button><button id="bClose" aria-label="Đóng">✕</button></div>
   <textarea id="src" spellcheck="false" aria-label="Nguồn spec"></textarea>
   <div class="ef" id="edInfo">Sửa trực tiếp — trang tự cập nhật.</div>
@@ -486,7 +489,7 @@ function render() {
   if (data.length) sec('thiet-ke', 'Dữ liệu', '', `<div class="grid">${data.map((d) => `<div class="card ent"><h3>${ic('box')}${esc(d.entity)}</h3><table><tbody>${d.fields.split(/,(?![^(]*\))/).map((f) => {
     const p = f.trim().split(/\s+/), flags = p.slice(1), keys = flags.filter((x) => /^(pk|fk|uniq|unique)$/i.test(x)), rest = flags.filter((x) => !/^(pk|fk|uniq|unique)$/i.test(x));
     return `<tr><td>${esc(p[0])}${keys.map((k) => `<span class="key k-${k.toLowerCase().startsWith('u') ? 'uq' : k.toLowerCase()}">${esc(k.toUpperCase().replace('UNIQUE', 'UQ').replace('UNIQ', 'UQ'))}</span>`).join('')}</td><td class="mut">${esc(rest.join(' '))}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}</div>`);
-  if (api.length) sec('thiet-ke', 'Giao diện', 'Điểm vào và đầu ra: API HTTP, message queue (CONSUME/PUBLISH), job theo lịch (JOB)', `<div class="apis">${api.map(apiCard).join('')}</div>`);
+  if (api.length) sec('thiet-ke', 'API, message & job', 'Các điểm hệ thống nhận yêu cầu hoặc phát kết quả: API HTTP, message queue (CONSUME/PUBLISH), job theo lịch (JOB)', `<div class="apis">${api.map(apiCard).join('')}</div>`);
   if (flows.length) sec('thiet-ke', 'Luồng xử lý', '', flows.map((f, i) => `<div style="margin-bottom:14px">${viewer('flow' + i, 'seq', { name: f.name, steps: f.steps })}</div>`).join(''));
   if (dec.length) sec('thiet-ke', 'Quyết định thiết kế', '', `<div class="grid">${dec.map((d) => `<div class="card adr" id="x-${esc(d.id)}"><div class="hd"><span class="id">${esc(d.id)}</span></div>
     <div class="ch">${ic('check')}<span>${fmt(d.choice)}</span></div><div class="sm" style="margin:8px 0 0 28px">${fmt(d.why)}</div>${d.alt ? `<div class="rej">${ic('x')}<span>Đã loại: <s>${fmt(d.alt)}</s></span></div>` : ''}</div>`).join('')}</div>`);
@@ -554,7 +557,7 @@ function covRow(a) {
 const mmSig = (s) => A.ENTRY.test(s);
 function apiCard(a) {
   const mm = a.sig.match(/^(GET|POST|PUT|PATCH|DELETE|CONSUME|PUBLISH|JOB)\s+(.*)$/i), g = (k) => a.sub.filter((x) => x.k === k);
-  const req = g('<'), res = g('>'), errs = g('!').flatMap((x) => x.text.split(/\s*[·,;]\s*/)).filter(Boolean), notes = g('-'), refs = g('@');
+  const req = g('<'), res = g('>'), errs = A.errItems(a), notes = g('-'), refs = g('@');
   const LOC = ['path', 'query', 'header', 'cookie', 'body', 'key', 'payload', 'config', 'param'], LOC_VI = { path: 'Path', query: 'Query', header: 'Header', cookie: 'Cookie', body: 'Body', key: 'Key', payload: 'Payload', config: 'Cấu hình', param: 'Tham số', '?': 'Chưa rõ vị trí' };
   const parseF = (t) => { const k = t.match(/^(key|payload)\s+(.*)$/i); if (k) return { loc: k[1].toLowerCase(), n: '', d: k[2] }; const m = t.match(/^(?:(path|query|header|cookie|body|config|param)\s+)?([\w.\[\]{}-]+)\s*:\s*(.*)$/i); return m ? { loc: (m[1] || '?').toLowerCase(), n: m[2], d: m[3] } : { loc: '?', n: '', d: t }; };
   const fields = req.map((x) => parseF(x.text)), locs = LOC.concat('?').filter((l) => fields.some((f) => f.loc === l));
@@ -566,7 +569,7 @@ function apiCard(a) {
     ${a.io ? `<div class="sm mut" style="margin-top:4px">${fmt(a.io)}</div>` : ''}
     ${body ? `<div class="acols">${req.length ? `<div><div class="lbl2">Request</div>${reqHtml}</div>` : ''}
       ${res.length ? `<div><div class="lbl2">Response</div><ul class="flist">${res.map((x) => resp(x.text)).join('')}</ul></div>` : ''}</div>
-      ${errs.length ? `<div class="errs"><span class="lbl2">Lỗi</span>${errs.map((e) => { const m = e.match(/^(\d{3})\s+(.*)$/); return m ? `<span class="err"><b class="c${m[1][0]}">${m[1]}</b>${esc(m[2])}</span>` : `<span class="err">${esc(e)}</span>`; }).join('')}</div>` : ''}
+      ${errs.length ? `<div class="lbl2" style="margin-top:14px">Lỗi</div><div class="tbl etbl"><table><tbody>${errs.map((e) => e.status || e.code ? `<tr><td>${e.status ? `<span class="code c${e.status[0]}">${esc(e.status)}</span>` : ''}</td><td class="mono">${esc(e.code)}</td><td>${e.when ? fmt(e.when) : '<span class="miss">⚠ chưa ghi khi nào xảy ra</span>'}</td></tr>` : `<tr><td colspan="3">${fmt(e.raw)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${notes.map((x) => `<div class="anote">${ic('shield')}<span>${fmt(x.text)}</span></div>`).join('')}${refs.map((x) => fileRow(x.text)).join('')}` : ''}${covRow(a)}</div>`;
 }
 function ring(s) {
@@ -892,6 +895,13 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { const b = $('#dTask [data-tnav="' + (ev.key === 'ArrowRight' ? 1 : -1) + '"]'); if (b && !b.disabled) b.click(); }
 });
 $('#dTask').addEventListener('close', () => { curTask = null; pendSt = null; if (/^#x-/.test(location.hash)) { try { history.replaceState(null, '', '#' + curTab); } catch (e) {} } });
+{ const setW = (w) => { w = Math.round(Math.max(360, Math.min(w, innerWidth * 0.9))); document.documentElement.style.setProperty('--edw', w + 'px'); return w; };
+  const sw = +store.get('aspec.edw'); if (sw) setW(sw);
+  const g = $('#edGrip');
+  g.addEventListener('pointerdown', (e) => { e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('on'); document.body.classList.add('edrag');
+    const mv = (ev) => setW(innerWidth - ev.clientX), up = (ev) => { store.set('aspec.edw', String(setW(innerWidth - ev.clientX))); g.classList.remove('on'); document.body.classList.remove('edrag'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
+  g.addEventListener('dblclick', () => { document.documentElement.style.removeProperty('--edw'); store.set('aspec.edw', ''); }); }
 function openEd(on) { $('#ed').classList.toggle('on', on); document.body.classList.toggle('edon', on); }
 function gotoLine(n) { openEd(true); const lines = ta.value.split('\n'); let s = 0; for (let i = 0; i < n; i++) s += lines[i].length + 1;
   setTimeout(() => { ta.focus(); ta.setSelectionRange(s, s + (lines[n] || '').length); ta.scrollTop = Math.max(0, n * 21.6 - 140); }, 120); }
@@ -1111,10 +1121,10 @@ ID | cột | cột               // một dòng bảng; ô trống = -
   step: …                    // dòng con của task: bước làm
   file: src/File.java#ham    // dòng con của task: file (và hàm) sẽ sửa
 ten: A>B: msg ; B>C: msg     // flow
-POST /api/x | mô tả | R1     // [api] điểm vào; cũng có: CONSUME topic · PUBLISH topic · JOB tên
+POST /api/x | mô tả | R1     // [api]; cũng có: CONSUME topic · PUBLISH topic · JOB tên
   req: body field: kiểu      //   vào: path | query | header | body
   res: 200 {id: uuid}        //   phản hồi
-  err: 400 INVALID · 404 X   //   lỗi
+  err: 409 CONFLICT — khi …  //   mỗi lỗi một dòng: mã, tên, khi nào
   note: …                    //   xác thực, quyền, ghi chú
   file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI
 TC1 | R1.2, K1 | POST /api/x {…} | kết quả  // [tests]: test case e2e; R1.2 = ac thứ 2 của R1; K1 = rủi ro</pre>

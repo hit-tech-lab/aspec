@@ -23,7 +23,7 @@ TC3 | R6 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | Tr
 ```
 - Cột 2: tiêu chí test case kiểm. `R6.1` là một tiêu chí; `R6` là mọi tiêu chí của R6; `K1` là rủi ro mà test case chứng minh đã được giảm.
 - Đầu vào: dữ liệu có sẵn + lời gọi cụ thể, ghi đúng điểm vào như trong [api]: `POST /api/x {…}`, `CONSUME topic {…}`, `JOB tên chạy`. Điểm vào ghi đầu tiên là điểm vào của test case. Message phát ra ghi ở cột kết quả: `phát PUBLISH topic {…}`. Kết quả: thứ quan sát được (mã HTTP, phản hồi, dữ liệu trong DB, sự kiện). Không viết "đúng", "thành công" chung chung.
-- Rà lần lượt: mỗi điểm vào trong [api] có ít nhất một test case thành công và một test case cho lỗi quan trọng (mã lỗi trong `err:`); mỗi luồng trong [flow] có ít nhất một test case đi hết luồng; mỗi rủi ro `high` có test case hoặc check ghi mã của nó.
+- Rà lần lượt: mỗi điểm vào trong [api] có ít nhất một test case thành công và một test case cho mỗi lỗi quan trọng trong `err:` (đầu vào dựng đúng tình huống ghi sau dấu —); mỗi luồng trong [flow] có ít nhất một test case đi hết luồng; mỗi rủi ro `high` có test case hoặc check ghi mã của nó.
 - **Sửa API hoặc luồng đang có**: thêm test case cho hành vi thay đổi và cho hành vi cũ phải giữ nguyên (chống hồi quy).
 - Ưu tiên tiêu chí `must`, trường hợp biên, và cách giảm của rủi ro `high`.
 

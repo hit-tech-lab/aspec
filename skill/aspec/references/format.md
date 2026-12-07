@@ -22,7 +22,7 @@ Viết thụt lề ngay dưới dòng bảng mà nó thuộc về. Mỗi dòng b
 | `file:` | task, API | file (và `#hàm`) sẽ sửa; với API là đường dẫn OpenAPI |
 | `req:` | API | dữ liệu vào: `vị trí tên: kiểu`, vị trí là path/query/header/body |
 | `res:` | API | phản hồi thành công: `mã {cấu trúc}` |
-| `err:` | API | lỗi: `mã TÊN_LỖI`, nhiều lỗi cách nhau bằng `·` |
+| `err:` | API | mỗi lỗi một dòng: `mã TÊN_LỖI — khi nào xảy ra`; với message/job: `tình huống → cách xử lý` |
 | `note:` | mọi nơi | ghi chú: xác thực, quyền, giới hạn… |
 
 ## Hàng tiêu đề
@@ -68,7 +68,9 @@ POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
   req: body accountId: uuid, bắt buộc
   req: body period: string "YYYY-MM", bắt buộc
   res: 202 {runId: uuid, status: "PENDING"}
-  err: 400 INVALID_PERIOD · 404 ACCOUNT_NOT_FOUND · 409 RUN_IN_PROGRESS
+  err: 400 INVALID_PERIOD — thiếu period hoặc không đúng dạng YYYY-MM
+  err: 404 ACCOUNT_NOT_FOUND — accountId không tồn tại
+  err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING
   note: Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
 ```
 API đã có OpenAPI: thay các dòng trên bằng `file: api/openapi.yaml#/paths/...`.
@@ -79,7 +81,8 @@ CONSUME rebalance.requested | Nhận yêu cầu rebalance từ hệ thống khá
   req: key accountId
   req: payload {accountId: uuid, period: "YYYY-MM"}
   res: tạo run như POST /api/rebalance/runs
-  err: payload sai → DLQ rebalance.requested.dlq · lỗi tạm thời → thử lại 3 lần
+  err: Payload sai định dạng → đẩy vào DLQ rebalance.requested.dlq
+  err: Lỗi tạm thời (DB, mạng) → thử lại 3 lần rồi đẩy vào DLQ
 JOB rebalance-monthly | Chạy rebalance mỗi kỳ | R1
   req: config cron: ${itracker.rebalance.cron}
   res: mỗi account một run của kỳ
