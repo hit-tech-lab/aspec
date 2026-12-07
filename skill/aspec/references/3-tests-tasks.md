@@ -17,13 +17,13 @@ Viết **sau thiết kế**: cần [api] và [flow] để biết đầu vào và
 ```
 [tests]
 // id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi
-TC1 | R1.2 | Kỳ 2026-12 chưa có danh mục; POST /api/rebalance/runs {period: "2026-12"} | 202; GET run → status SKIPPED; không có trade_tx
-TC2 | R4.1, R5.1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST rồi GET run | status FAILED; 2 trade_tx đã lưu; có 1 sự kiện RebalanceFailed
-TC3 | R6 | Kỳ 2026-11 đã COMPLETED; POST lại cùng kỳ | Trả run cũ; số trade_tx không đổi
+TC1 | R1.2 | Kỳ 2026-12 chưa có danh mục; POST /api/rebalance/runs {period: "2026-12"}; GET /api/rebalance/runs/{id} | POST 202; GET → status SKIPPED; không có trade_tx
+TC2 | R4.1, R5.1, K1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; 2 trade_tx đã lưu; có 1 sự kiện RebalanceFailed
+TC3 | R6 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | Trả run cũ; số trade_tx không đổi
 ```
-- Cột 2: tiêu chí test case kiểm. `R6.1` là một tiêu chí; `R6` là mọi tiêu chí của R6.
-- Đầu vào: dữ liệu có sẵn + lời gọi cụ thể. Kết quả: thứ quan sát được (mã HTTP, phản hồi, dữ liệu trong DB, sự kiện). Không viết "đúng", "thành công" chung chung.
-- Mỗi endpoint trong [api] có ít nhất một test case cho đường thành công và một cho lỗi quan trọng.
+- Cột 2: tiêu chí test case kiểm. `R6.1` là một tiêu chí; `R6` là mọi tiêu chí của R6; `K1` là rủi ro mà test case chứng minh đã được giảm.
+- Đầu vào: dữ liệu có sẵn + lời gọi cụ thể, ghi đúng `METHOD /path` như trong [api] (lint dựa vào đó để biết API nào đã có test). Kết quả: thứ quan sát được (mã HTTP, phản hồi, dữ liệu trong DB, sự kiện). Không viết "đúng", "thành công" chung chung.
+- Rà lần lượt: mỗi endpoint trong [api] có ít nhất một test case thành công và một test case cho lỗi quan trọng (mã lỗi trong `err:`); mỗi luồng trong [flow] có ít nhất một test case đi hết luồng; mỗi rủi ro `high` có test case hoặc check ghi mã của nó.
 - **Sửa API hoặc luồng đang có**: thêm test case cho hành vi thay đổi và cho hành vi cũ phải giữ nguyên (chống hồi quy).
 - Ưu tiên tiêu chí `must`, trường hợp biên, và cách giảm của rủi ro `high`.
 

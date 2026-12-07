@@ -30,8 +30,11 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 2. Mỗi task có ít nhất một `check:`. Check kiểm một tiêu chí thì ghi số tiêu chí ở đầu: `check: (R3.2) Chênh lệch dưới 1 lô → không đặt lệnh`.
 3. Mỗi tiêu chí `must` phải được kiểm ở đâu đó: bởi một test case trong [tests] hoặc một `check:` ghi số của nó (`should` thiếu thì cảnh báo).
 4. Spec có [api] hoặc [flow] thì phải có [tests], và có một task chạy chúng: `Thực hiện test e2e theo [tests]`.
-5. Mỗi yêu cầu `must` có task thực hiện; phụ thuộc giữa task không có vòng; ID nhắc tới phải tồn tại.
-6. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
+5. Mỗi API ghi dữ liệu (POST, PUT, PATCH, DELETE) có trong một [flow]: bước đầu ghi đúng endpoint, vd. `Client>RebalanceController: POST /api/rebalance/runs`.
+6. Mỗi API trong [api] được ít nhất một test case gọi: cột đầu vào ghi đúng `METHOD /path`.
+7. Mỗi rủi ro `high` được kiểm: ghi mã rủi ro (K1) vào cột tiêu chí của test case hoặc vào `check: (K1) …`.
+8. Mỗi yêu cầu `must` có task thực hiện; phụ thuộc giữa task không có vòng; ID nhắc tới phải tồn tại.
+9. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
 
 ## Test — task nào viết test gì
 - **Unit test**: task chỉ có logic (tính toán, kiểm tra, chuyển đổi), không chạm DB hay hệ thống ngoài. Mỗi `check:` là một unit test.

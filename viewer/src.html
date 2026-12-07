@@ -150,7 +150,8 @@ th{font-weight:500;color:var(--mut);font-size:12.5px}
 .acv{display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px;margin-top:6px}.acv a,.acv button{min-height:0;height:auto;line-height:1.5;display:inline-block;box-shadow:none;font:600 11.5px "Geist Mono",monospace;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;text-decoration:none;cursor:pointer}
 .acv .tcl{color:var(--accent,#4f46e5)}.acv .miss{color:var(--bad);border-color:transparent;background:none;padding:1px 0;cursor:default}
 a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none}
-.tcs td:first-child{white-space:nowrap}.tcs .acv{margin:0}
+.tcs td:first-child{white-space:nowrap}
+.acov{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}.acov .acv{margin:0}.acv .fl{color:var(--ink)}.tcs .acv{margin:0}
 .cov{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .dots{display:flex;gap:4px;flex-wrap:wrap}
 .tdot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:600 9.5px "Geist Mono",monospace;border:1.5px solid var(--line2);background:var(--card);color:var(--mut);cursor:pointer;padding:0;min-height:0}
@@ -395,7 +396,7 @@ ol.stp li::before{content:counter(s);position:absolute;left:10px;top:8px;width:2
 const A = window.ASpec;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtRef = (s) => fmt(s).replace(/^\(([RN]\d+(?:\.\d+)?(?:,\s*[RN]\d+(?:\.\d+)?)*)\)\s*/, '$1 ').replace(/\b([RN]\d+)(\.\d+)?\b/g, (m, r) => `<a class="acr" href="#x-${r}">${m}</a>`).replace(/\b(TC\d+)\b/g, '<a class="acr" href="#x-$1">$1</a>');
+const fmtRef = (s) => fmt(s).replace(/^\(([RNK]\d+(?:\.\d+)?(?:,\s*[RNK]\d+(?:\.\d+)?)*)\)\s*/, '$1 ').replace(/\b([RNK]\d+)(\.\d+)?\b/g, (m, r) => `<a class="acr" href="#x-${r}">${m}</a>`).replace(/\b(TC\d+)\b/g, '<a class="acr" href="#x-$1">$1</a>');
 const fmt = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\b(WHEN|THEN|AND|IF|SHALL)\b/g, '<span class="kw kw-$1">$1</span>');
 const P_ = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -512,8 +513,10 @@ function render() {
     const ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
     return `<tr><td><span class="id">${esc(r.id)}</span> ${fmt(r.text)}</td><td>${esc(r.pri || r.kind || '')}</td><td class="mono">${(() => { const a = A.acList(doc).filter((x) => x.req === r), k = a.filter((x) => cov[x.id] && (cov[x.id].tests.length || cov[x.id].checks.length)).length; return a.length ? `<span style="${k < a.length && r.pri !== 'could' ? 'color:var(--bad)' : ''}" title="tiêu chí đã có test / tổng">${k}/${a.length} có test</span>` : '–'; })()}</td><td>${ts.length ? tdots(ts) : '<span style="color:var(--bad)">chưa có</span>'}</td><td class="mono">${ts.length ? d + '/' + ts.length : '–'}</td></tr>`; }).join('')}</tbody></table></div>`);
   // Risks & log
+  const rcov = A.riskCover(doc);
   if (risks.length) sec('theo-doi', 'Rủi ro', '', `<div class="grid">${risks.map((r) => `<div class="card risk ${esc(r.lvl)}" id="x-${esc(r.id)}"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.lvl)}">${esc(r.lvl)}</span></div>
-    <div style="font-weight:600">${fmt(r.risk)}</div><div class="fix">${ic('shield')}<span>${fmt(r.fix)}</span></div></div>`).join('')}</div>`);
+    <div style="font-weight:600">${fmt(r.risk)}</div><div class="fix">${ic('shield')}<span>${fmt(r.fix)}</span></div>${(() => { const c = rcov[r.id]; const has = c.tests.length || c.checks.length;
+      return has ? `<div class="acv" style="margin-top:10px"><span class="sm mut" style="margin-right:4px">Kiểm bởi</span>${c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}">${esc(t)}</a>`).join('')}${c.checks.map((t) => `<button data-open="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : r.lvl === 'high' ? `<div class="acv" style="margin-top:10px"><span class="miss">⚠ chưa có test kiểm rủi ro này</span></div>` : ''; })()}</div>`).join('')}</div>`);
   if (qs.length) sec('theo-doi', 'Câu hỏi', '', `<div class="grid">${qs.map((q) => `<div class="card" id="x-${esc(q.id)}"><div class="hd"><span class="id">${esc(q.id)}</span><span class="pill p-${esc(q.st)}">${q.st === 'closed' ? 'đã chốt' : 'đang mở'}</span><span class="mut sm" style="margin-left:auto">${esc(q.who)}</span></div>${fmt(q.q)}</div>`).join('')}</div>`);
   const gl = A.rows(doc, 'glossary');
   if (gl.length) sec('theo-doi', 'Thuật ngữ', '', `<div class="tbl"><table><tbody>${gl.map((r) => `<tr><td><b>${esc(r.term)}</b></td><td>${fmt(r.def)}</td></tr>`).join('')}</tbody></table></div>`);
@@ -536,6 +539,13 @@ function render() {
   if (curTask && $('#dTask').open) openTask(curTask);
 }
 
+function covRow(a) {
+  const c = A.apiCover(doc).find((x) => x.api === a); if (!c || !mmSig(a.sig)) return '';
+  const miss = (t) => `<span class="miss">⚠ ${t}</span>`;
+  return `<div class="acov"><span class="lbl2">Luồng</span><div class="acv">${c.flows.length ? c.flows.map((f) => `<a href="#thiet-ke" class="fl">${esc(f)}</a>`).join('') : c.write ? miss('chưa có trong luồng nào') : '<span class="mut sm">không bắt buộc với GET</span>'}</div>
+    <span class="lbl2">Test case</span><div class="acv">${c.tests.length ? c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}">${esc(t)}</a>`).join('') : miss('chưa có test case gọi API này')}</div></div>`;
+}
+const mmSig = (s) => /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(s);
 function apiCard(a) {
   const mm = a.sig.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.*)$/i), g = (k) => a.sub.filter((x) => x.k === k);
   const req = g('<'), res = g('>'), errs = g('!').flatMap((x) => x.text.split(/\s*[·,;]\s*/)).filter(Boolean), notes = g('-'), refs = g('@');
@@ -551,7 +561,7 @@ function apiCard(a) {
     ${body ? `<div class="acols">${req.length ? `<div><div class="lbl2">Request</div>${reqHtml}</div>` : ''}
       ${res.length ? `<div><div class="lbl2">Response</div><ul class="flist">${res.map((x) => resp(x.text)).join('')}</ul></div>` : ''}</div>
       ${errs.length ? `<div class="errs"><span class="lbl2">Lỗi</span>${errs.map((e) => { const m = e.match(/^(\d{3})\s+(.*)$/); return m ? `<span class="err"><b class="c${m[1][0]}">${m[1]}</b>${esc(m[2])}</span>` : `<span class="err">${esc(e)}</span>`; }).join('')}</div>` : ''}
-      ${notes.map((x) => `<div class="anote">${ic('shield')}<span>${fmt(x.text)}</span></div>`).join('')}${refs.map((x) => fileRow(x.text)).join('')}` : ''}</div>`;
+      ${notes.map((x) => `<div class="anote">${ic('shield')}<span>${fmt(x.text)}</span></div>`).join('')}${refs.map((x) => fileRow(x.text)).join('')}` : ''}${covRow(a)}</div>`;
 }
 function ring(s) {
   const R = 58, C = 2 * Math.PI * R; let off = 0;
@@ -1101,7 +1111,7 @@ POST /api/x | mô tả | R1     // [api], dòng con:
   err: 400 INVALID · 404 X   //   lỗi
   note: …                    //   xác thực, quyền, ghi chú
   file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI
-TC1 | R1.2 | đầu vào | kết quả  // [tests]: test case e2e; R1.2 = tiêu chí ac thứ 2 của R1</pre>
+TC1 | R1.2, K1 | POST /api/x {…} | kết quả  // [tests]: test case e2e; R1.2 = ac thứ 2 của R1; K1 = rủi ro</pre>
   <div class="tbl"><table><thead><tr><th>Mục</th><th>Cột</th></tr></thead><tbody>${Object.entries(A.COLS).map(([k, v]) => `<tr><td class="mono">[${k}]</td><td class="mono sm">${v.join(' | ')}</td></tr>`).join('')}</tbody></table></div>`;
 $('#bStd').onclick = () => $('#dStd').showModal();
 

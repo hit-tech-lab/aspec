@@ -48,12 +48,12 @@ C1 | RebalanceJob | Điều phối các bước | C2, C3
 | [components] | bảng | `id \| tên \| vai trò \| gọi tới` |
 | [data] | bảng | `bảng \| cột kiểu cờ, …` (cờ: pk, fk, uniq, null) |
 | [api] | bảng | `METHOD /path \| mô tả \| yêu cầu`; dòng con `req:` `res:` `err:` `note:` `file:` |
-| [flow] | `tên: A>B: msg ; …` | các bước tuần tự |
+| [flow] | `tên: A>B: msg ; …` | các bước tuần tự; luồng của API ghi dữ liệu bắt đầu bằng `Client>…: METHOD /path` |
 | [decisions] | bảng | `id \| lựa chọn \| lý do \| phương án đã loại` |
 | [risks] | bảng | `id \| high,med,low \| rủi ro \| cách giảm` |
 | [phases] | bảng | `id \| tên \| mục tiêu` |
 | [tasks] | bảng | `id \| giai đoạn \| việc cần làm \| cần xong trước \| đáp ứng yêu cầu \| trạng thái`; dòng con `check:` `step:` `file:` |
-| [tests] | bảng | `id \| tiêu chí kiểm (R1.1, R2) \| đầu vào \| kết quả mong đợi` — test case e2e |
+| [tests] | bảng | `id \| tiêu chí kiểm (R1.1, R2, K1) \| đầu vào (có `METHOD /path`) \| kết quả mong đợi` — test case e2e |
 | [verify] | `- mục` | tiêu chí hoàn thành chung của cả spec |
 | [questions] | bảng | `id \| open,closed \| câu hỏi \| ai trả lời` |
 | [log] | bảng | `ngày \| task \| trạng thái \| ghi chú` |
@@ -84,8 +84,8 @@ T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | d
 
 ## Test case
 ```
-TC2 | R4.1, R5.1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST rồi GET run | status FAILED; 2 trade_tx đã lưu
+TC2 | R4.1, R5.1, K1 | 4 lệnh; broker lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; 2 trade_tx đã lưu
 ```
-`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6. Task chạy test case: `Thực hiện test e2e theo [tests]`.
+`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6; `K1` là rủi ro. Cột đầu vào ghi đúng `METHOD /path` của API được gọi. Task chạy test case: `Thực hiện test e2e theo [tests]`.
 
 File cũ dùng ký hiệu (`>` `-` `@` `<` `!` `+`) vẫn đọc được; `aspec fmt` đổi chúng sang từ khóa.

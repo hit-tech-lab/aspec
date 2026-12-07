@@ -37,7 +37,7 @@
     questions: '// id | open/closed | câu hỏi | ai trả lời',
     phases: '// id | tên | mục tiêu',
     tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm',
-    tests: '// id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi',
+    tests: '// id | kiểm tiêu chí (R1.1, R2, K1…) | đầu vào (dữ liệu có sẵn + lời gọi METHOD /path) | kết quả mong đợi',
     log: '// ngày | task | trạng thái | ghi chú',
     glossary: '// thuật ngữ | nghĩa'
   };
@@ -184,7 +184,7 @@
     }
     // Test cases and acceptance-criteria coverage.
     var tests = rows(doc, 'tests'), acs = acList(doc), acIds = {}; acs.forEach(function (a) { acIds[a.id] = 1; });
-    var refOk = function (r) { return /\./.test(r) ? acIds[r] : ids[r] === 'reqs' || ids[r] === 'nfr'; };
+    var refOk = function (r) { return /\./.test(r) ? acIds[r] : ids[r] === 'reqs' || ids[r] === 'nfr' || (r[0] === 'K' && ids[r] === 'risks'); };
     tests.forEach(function (t) {
       if (!t.covers || t.covers === '-') add('err', t.id + ': ghi tiêu chí mà test case kiểm (vd. R6.1)', t.line);
       refs(t.covers).forEach(function (r) { if (!refOk(r)) add('err', t.id + ': tiêu chí ' + r + ' không tồn tại', t.line); });
@@ -201,6 +201,12 @@
       acs.forEach(function (a) { if (a.req.pri === 'could') return; var c = cov[a.id];
         if (!c.tests.length && !c.checks.length) add(a.req.pri === 'must' ? 'err' : 'warn', a.id + ' chưa được kiểm ở đâu — thêm test case trong [tests] hoặc ghi (' + a.id + ') vào check: của task', a.line); });
     }
+    // Every write endpoint is drawn in a flow; every endpoint is called by a test case; every high risk is tested.
+    apiCover(doc).forEach(function (c) { if (!apiRe(c.api.sig)) return;
+      if (c.write && !c.flows.length) add('err', c.api.sig + ': API ghi dữ liệu phải có trong một [flow] — thêm luồng bắt đầu bằng "Client>…: ' + c.api.sig + '"', c.api.line);
+      if (!c.tests.length) add('err', c.api.sig + ': chưa có test case nào gọi API này — thêm test case trong [tests] có "' + c.api.sig + '" ở cột đầu vào', c.api.line); });
+    var rc = riskCover(doc);
+    rows(doc, 'risks').forEach(function (r) { if (r.lvl === 'high' && !rc[r.id].tests.length && !rc[r.id].checks.length) add('err', r.id + ' (rủi ro high) chưa được kiểm — ghi ' + r.id + ' vào cột tiêu chí của một test case hoặc vào check: (' + r.id + ') của task', r.line); });
     var cmap = {}; rows(doc, 'components').forEach(function (c) { cmap[c.id] = 1; });
     rows(doc, 'components').forEach(function (c) { list(c.deps).forEach(function (d) { if (!cmap[d]) add('warn', c.id + ': phụ thuộc ' + d + ' không tồn tại', c.line); }); });
     rows(doc, 'api').forEach(function (a) {
@@ -255,7 +261,28 @@
     rows(doc, 'reqs').forEach(function (r) { r.sub.filter(function (x) { return x.k === '>'; }).forEach(function (x, i) { out.push({ id: r.id + '.' + (i + 1), req: r, text: x.text, line: x.line }); }); });
     return out;
   }
-  function refs(s) { return (String(s || '').match(/\b[RN]\d+(?:\.\d+)?\b/g) || []); }
+  function refs(s) { return (String(s || '').match(/\b[RNK]\d+(?:\.\d+)?\b/g) || []); }
+  // Endpoints: "POST /api/x/{id}" matches "POST /api/x/123" but not "POST /api/x/{id}/y".
+  function apiRe(sig) {
+    var m = String(sig).match(/^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)/i); if (!m) return null;
+    var path = m[2].split(/(\{[^}]*\})/).map(function (p) { return /^\{/.test(p) ? '(?:\\{[^}]*\\}|[^\\s/?{}]+)' : p.replace(/[.*+?^$()|[\]\\]/g, '\\$&'); }).join('');
+    return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + path + '(?![\\w/{-])');
+  }
+  function isWrite(sig) { return /^(POST|PUT|PATCH|DELETE)\s/i.test(sig); }
+  // Which flows and test cases mention each endpoint; which test cases / checks verify each risk.
+  function apiCover(doc) {
+    var flows = rows(doc, 'flow'), tests = rows(doc, 'tests');
+    return rows(doc, 'api').map(function (a) { var re = apiRe(a.sig);
+      return { api: a, write: isWrite(a.sig), flows: re ? flows.filter(function (f) { return f.steps.some(function (x) { return re.test(x.msg); }); }).map(function (f) { return f.name; }) : [],
+        tests: re ? tests.filter(function (t) { return re.test(t.input); }).map(function (t) { return t.id; }) : [] }; });
+  }
+  function riskCover(doc) {
+    var out = {};
+    rows(doc, 'risks').forEach(function (r) { out[r.id] = { tests: [], checks: [] }; });
+    rows(doc, 'tests').forEach(function (t) { refs(t.covers).forEach(function (r) { if (out[r]) out[r].tests.push(t.id); }); });
+    rows(doc, 'tasks').forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (out[r] && out[r].checks.indexOf(t.id) < 0) out[r].checks.push(t.id); }); }); });
+    return out;
+  }
   function isTestRunner(t) { return /e2e|test case|\[tests\]/i.test(t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')) || /\bTC\d+\b/.test(t.sub.map(function (x) { return x.text; }).join(' ')); }
   // Which test cases and task checks verify each acceptance criterion. "R6" covers every criterion of R6.
   function coverage(doc) {
@@ -346,8 +373,8 @@
   var TPL = {
     S: '[meta]\nid: FIX-01\ntitle: Mô tả ngắn việc cần làm\nlevel: S\nstatus: draft\nowner: \nupdated: {{today}}\n\n[goal]\nwhy: Vì sao cần làm\noutcome: Thế nào là xong\n\n[tasks]\n// id | phase | title | deps | reqs | st — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm\nT1 | - | Việc cần làm | - | - | todo\n  > Tiêu chí để biết task đã đúng\n',
     M: '\n[context]\n- Stack / thư viện chính\n- Ràng buộc quan trọng\nref: đường/dẫn/tài-liệu.md\n\n[scope]\n+ Trong phạm vi\n- Ngoài phạm vi\n\n[reqs]\n// id | must|should|could | mô tả\nR1 | must | Người dùng có thể ...\n  > WHEN ... THEN ...\n',
-    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[tests]\nTC1 | R1.1 | Đầu vào cụ thể: dữ liệu ban đầu và lời gọi API | Kết quả quan sát được: phản hồi và dữ liệu sau khi chạy\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
-    XL: '\n[nfr]\n// id | perf|sec|a11y|ops | yêu cầu đo được\nN1 | perf | p95 < 300ms\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\nchinh: User>UI: thao tác ; UI>API: gọi ; API>DB: truy vấn\n\n[questions]\n// id | open|closed | câu hỏi | ai trả lời\nQ1 | open | Câu hỏi còn mở? | PO\n\n[log]\n// ngày | task | st | ghi chú\n{{today}} | - | - | Khởi tạo spec\n'
+    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\ntao-x: Client>Controller: POST /api/x ; Controller>Service: xử lý ; Service>DB: lưu\n\n[tests]\nTC1 | R1.1 | Dữ liệu có sẵn; POST /api/x {field: giá trị cụ thể} | 200; dữ liệu đã lưu trong DB\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
+    XL: '\n[nfr]\n// id | perf|sec|a11y|ops | yêu cầu đo được\nN1 | perf | p95 < 300ms\n\n[questions]\n// id | open|closed | câu hỏi | ai trả lời\nQ1 | open | Câu hỏi còn mở? | PO\n\n[log]\n// ngày | task | st | ghi chú\n{{today}} | - | - | Khởi tạo spec\n'
   };
   // Put the standard header row under every table section (replaces an existing header-like comment).
   function fmt(src) {
@@ -380,6 +407,6 @@
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);

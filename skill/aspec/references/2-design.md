@@ -14,6 +14,10 @@ Bắt đầu từ code hiện có: thành phần dùng lại được, quy ướ
 rebalance: Scheduler>RebalanceJob: chạy kỳ ; RebalanceJob>PortfolioSelector: lấy danh mục ; …
 ```
 Mỗi bước: ai gọi ai, để làm gì; dùng đúng tên trong [components].
+Cần những luồng nào:
+- Mỗi điểm vào hệ thống một luồng: lịch chạy, sự kiện, và **mỗi API ghi dữ liệu** (POST/PUT/PATCH/DELETE). Bước đầu ghi đúng endpoint: `tao-run: Client>RebalanceController: POST /api/rebalance/runs ; …` — lint kiểm điều này. API chỉ đọc đơn giản không cần luồng.
+- Mỗi đường lỗi có rủi ro `high` hoặc làm thay đổi dữ liệu dở dang: một luồng riêng (vd. `loi-giua-chung: …` broker lỗi ở lệnh 3).
+- Một luồng chỉ đi một đường; rẽ nhánh thì tách luồng.
 
 ## [data]
 ```
