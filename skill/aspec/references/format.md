@@ -16,8 +16,8 @@ Viết thụt lề ngay dưới dòng bảng mà nó thuộc về. Mỗi dòng b
 
 | Từ khóa | Dùng dưới | Ý nghĩa |
 |---|---|---|
-| `ac:` | yêu cầu | tiêu chí chấp nhận, dạng `WHEN … THEN …` |
-| `check:` | task | tiêu chí kiểm chứng của task |
+| `ac:` | yêu cầu | tiêu chí chấp nhận, dạng `WHEN … THEN …`; đánh số theo thứ tự: R3.1, R3.2… |
+| `check:` | task | điều task phải kiểm chứng (một test); kiểm tiêu chí nào thì ghi số ở đầu: `(R3.2) …` |
 | `step:` | task | một bước làm: công thức, quy tắc, thứ tự |
 | `file:` | task, API | file (và `#hàm`) sẽ sửa; với API là đường dẫn OpenAPI |
 | `req:` | API | dữ liệu vào: `vị trí tên: kiểu`, vị trí là path/query/header/body |
@@ -53,6 +53,7 @@ C1 | RebalanceJob | Điều phối các bước | C2, C3
 | [risks] | bảng | `id \| high,med,low \| rủi ro \| cách giảm` |
 | [phases] | bảng | `id \| tên \| mục tiêu` |
 | [tasks] | bảng | `id \| giai đoạn \| việc cần làm \| cần xong trước \| đáp ứng yêu cầu \| trạng thái`; dòng con `check:` `step:` `file:` |
+| [tests] | bảng | `id \| tiêu chí kiểm (R1.1, R2) \| đầu vào \| kết quả mong đợi` — test case e2e |
 | [verify] | `- mục` | tiêu chí hoàn thành chung của cả spec |
 | [questions] | bảng | `id \| open,closed \| câu hỏi \| ai trả lời` |
 | [log] | bảng | `ngày \| task \| trạng thái \| ghi chú` |
@@ -77,8 +78,14 @@ API đã có OpenAPI: thay các dòng trên bằng `file: api/openapi.yaml#/path
 T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | doing
   file: src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
   step: qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100 (D2)
-  check: Mã bị loại khỏi danh mục → lệnh bán hết
-  check: Tổng mua ≤ tiền mặt + tiền bán
+  check: (R3.1) Mã bị loại khỏi danh mục → lệnh bán hết
+  check: (R3.3) Tổng mua ≤ tiền mặt + tiền bán
 ```
+
+## Test case
+```
+TC2 | R4.1, R5.1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST rồi GET run | status FAILED; 2 trade_tx đã lưu
+```
+`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6. Task chạy test case: `Viết và chạy test e2e theo [tests]`.
 
 File cũ dùng ký hiệu (`>` `-` `@` `<` `!` `+`) vẫn đọc được; `aspec fmt` đổi chúng sang từ khóa.

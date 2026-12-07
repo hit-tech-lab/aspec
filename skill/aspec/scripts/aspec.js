@@ -58,7 +58,7 @@ switch (cmd) {
     const o = [A.HEADERS.tasks, ...L(c.task)];
     if (c.phase) o.push(`phase: ${c.phase.id} ${c.phase.name} — ${c.phase.goal}`);
     if (c.deps.length) o.push('deps: ' + c.deps.map((d) => `${d.id} ${d.st || 'todo'}`).join(', '));
-    [['reqs', c.reqs], ['api', c.apis], ['components', c.comps], ['data', c.data], ['decisions', c.decisions], ['risks', c.risks]].forEach(([n, g]) => { if (!g.length) return; o.push('', `[${n}]`, A.HEADERS[n]); g.forEach((r) => o.push(...L(r))); });
+    [['reqs', c.reqs], ['api', c.apis], ['components', c.comps], ['data', c.data], ['decisions', c.decisions], ['risks', c.risks], ['tests', c.tests]].forEach(([n, g]) => { if (!g.length) return; o.push('', `[${n}]`, A.HEADERS[n]); g.forEach((r) => { let i = 0; o.push(...L(r).map((x) => (n === 'reqs' && /^\s+ac:/.test(x) ? `${x}   // ${r.id}.${++i}` : x))); }); });
     out(o); break;
   }
   case 'done': {

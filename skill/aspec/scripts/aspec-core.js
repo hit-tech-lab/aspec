@@ -13,6 +13,7 @@
     phases: ['id', 'name', 'goal'],
     tasks: ['id', 'phase', 'title', 'deps', 'reqs', 'st'],
     log: ['date', 'task', 'st', 'note'],
+    tests: ['id', 'covers', 'input', 'expect'],
     glossary: ['term', 'def']
   };
   // Sub-line keywords (indented under a table row) and the internal kind they map to.
@@ -36,6 +37,7 @@
     questions: '// id | open/closed | câu hỏi | ai trả lời',
     phases: '// id | tên | mục tiêu',
     tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm',
+    tests: '// id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi',
     log: '// ngày | task | trạng thái | ghi chú',
     glossary: '// thuật ngữ | nghĩa'
   };
@@ -142,7 +144,7 @@
     if (g && !g.kv.why && !g.kv.outcome && !g.items.length) add('warn', '[goal] nên có why: và outcome:', g.line);
     // ids
     var ids = {};
-    ['reqs', 'nfr', 'components', 'decisions', 'risks', 'questions', 'phases', 'tasks'].forEach(function (n) {
+    ['reqs', 'nfr', 'components', 'decisions', 'risks', 'questions', 'phases', 'tasks', 'tests'].forEach(function (n) {
       rows(doc, n).forEach(function (r) {
         if (!r.id) { add('err', '[' + n + '] dòng thiếu id', r.line); return; }
         if (ids[r.id]) add('err', 'Trùng id ' + r.id, r.line);
@@ -179,6 +181,25 @@
         if (r.pri === 'could') return;
         if (!tasks.some(function (t) { return list(t.reqs).indexOf(r.id) >= 0; })) add('warn', r.id + ': chưa có task nào thực hiện', r.line);
       });
+    }
+    // Test cases and acceptance-criteria coverage.
+    var tests = rows(doc, 'tests'), acs = acList(doc), acIds = {}; acs.forEach(function (a) { acIds[a.id] = 1; });
+    var refOk = function (r) { return /\./.test(r) ? acIds[r] : ids[r] === 'reqs' || ids[r] === 'nfr'; };
+    tests.forEach(function (t) {
+      if (!t.covers || t.covers === '-') add('err', t.id + ': ghi tiêu chí mà test case kiểm (vd. R6.1)', t.line);
+      refs(t.covers).forEach(function (r) { if (!refOk(r)) add('err', t.id + ': tiêu chí ' + r + ' không tồn tại', t.line); });
+      if (!t.input || t.input === '-') add('err', t.id + ': thiếu đầu vào', t.line);
+      if (!t.expect || t.expect === '-') add('err', t.id + ': thiếu kết quả mong đợi', t.line);
+    });
+    var needTests = rows(doc, 'api').some(function (a) { return /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig); }) || rows(doc, 'flow').length > 0;
+    if (needTests && !tests.length) add('err', 'Spec có [api] hoặc [flow] nên cần mục [tests] với ít nhất 1 test case chạy qua API/cả luồng', (doc.sec.api || doc.sec.flow).line);
+    if (tests.length && tasks.length && !tasks.some(isTestRunner)) add('warn', 'Chưa có task chạy các test case trong [tests] — thêm task "Viết và chạy test e2e theo [tests]"', doc.sec.tests.line);
+    tasks.forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (!refOk(r)) add('warn', t.id + ': check trỏ tới tiêu chí ' + r + ' không tồn tại', x.line); }); });
+      ((t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')).match(/\bTC\d+\b/g) || []).forEach(function (c) { if (ids[c] !== 'tests') add('warn', t.id + ': test case ' + c + ' không tồn tại', t.line); }); });
+    if (tasks.length) {
+      var cov = coverage(doc);
+      acs.forEach(function (a) { if (a.req.pri === 'could') return; var c = cov[a.id];
+        if (!c.tests.length && !c.checks.length) add(a.req.pri === 'must' ? 'err' : 'warn', a.id + ' chưa được kiểm ở đâu — thêm test case trong [tests] hoặc ghi (' + a.id + ') vào check: của task', a.line); });
     }
     var cmap = {}; rows(doc, 'components').forEach(function (c) { cmap[c.id] = 1; });
     rows(doc, 'components').forEach(function (c) { list(c.deps).forEach(function (d) { if (!cmap[d]) add('warn', c.id + ': phụ thuộc ' + d + ' không tồn tại', c.line); }); });
@@ -228,6 +249,23 @@
     ready.sort(function (a, b) { return (b.st === 'doing') - (a.st === 'doing'); });
     return ready;
   }
+  // Acceptance criteria get ids R<n>.<i> by their order under the requirement.
+  function acList(doc) {
+    var out = [];
+    rows(doc, 'reqs').forEach(function (r) { r.sub.filter(function (x) { return x.k === '>'; }).forEach(function (x, i) { out.push({ id: r.id + '.' + (i + 1), req: r, text: x.text, line: x.line }); }); });
+    return out;
+  }
+  function refs(s) { return (String(s || '').match(/\b[RN]\d+(?:\.\d+)?\b/g) || []); }
+  function isTestRunner(t) { return /e2e|test case|\[tests\]/i.test(t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')) || /\bTC\d+\b/.test(t.sub.map(function (x) { return x.text; }).join(' ')); }
+  // Which test cases and task checks verify each acceptance criterion. "R6" covers every criterion of R6.
+  function coverage(doc) {
+    var cov = {}, acs = acList(doc);
+    acs.forEach(function (a) { cov[a.id] = { tests: [], checks: [] }; });
+    var hit = function (r, fn) { acs.forEach(function (a) { if (a.id === r || a.req.id === r) fn(cov[a.id]); }); };
+    rows(doc, 'tests').forEach(function (t) { refs(t.covers).forEach(function (r) { hit(r, function (c) { if (c.tests.indexOf(t.id) < 0) c.tests.push(t.id); }); }); });
+    rows(doc, 'tasks').forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { hit(r, function (c) { c.checks.push({ task: t.id, text: x.text }); }); }); }); });
+    return cov;
+  }
   // Everything one task needs, found by following IDs and names it mentions.
   function context(doc, id) {
     var tasks = rows(doc, 'tasks'), t = tasks.filter(function (x) { return x.id === id; })[0];
@@ -249,7 +287,8 @@
       comps: comps,
       data: rows(doc, 'data').filter(function (d) { return has(d.entity); }),
       decisions: rows(doc, 'decisions').filter(function (d) { return ids[d.id] || mentions(d.choice + ' ' + d.why); }),
-      risks: rows(doc, 'risks').filter(function (r) { return ids[r.id]; })
+      risks: rows(doc, 'risks').filter(function (r) { return ids[r.id]; }),
+      tests: rows(doc, 'tests').filter(function (c) { return isTestRunner(t) ? (!/\bTC\d+\b/.test(txt) || ids[c.id]) : ids[c.id]; })
     };
   }
   // Display group: done > closing > doing > ready > review > draft.
@@ -307,7 +346,7 @@
   var TPL = {
     S: '[meta]\nid: FIX-01\ntitle: Mô tả ngắn việc cần làm\nlevel: S\nstatus: draft\nowner: \nupdated: {{today}}\n\n[goal]\nwhy: Vì sao cần làm\noutcome: Thế nào là xong\n\n[tasks]\n// id | phase | title | deps | reqs | st — thụt lề: > tiêu chí kiểm chứng · - bước · @ file#hàm\nT1 | - | Việc cần làm | - | - | todo\n  > Tiêu chí để biết task đã đúng\n',
     M: '\n[context]\n- Stack / thư viện chính\n- Ràng buộc quan trọng\nref: đường/dẫn/tài-liệu.md\n\n[scope]\n+ Trong phạm vi\n- Ngoài phạm vi\n\n[reqs]\n// id | must|should|could | mô tả\nR1 | must | Người dùng có thể ...\n  > WHEN ... THEN ...\n',
-    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
+    L: '\n[design]\noverview: Hướng tiếp cận trong 1–2 câu\n\n[components]\n// id | tên | vai trò | phụ thuộc\nC1 | Service | Vai trò | -\n\n[data]\n// entity | field kiểu cờ, ...\nentity | id uuid pk, name text\n\n[api]\n// METHOD /path | mô tả | reqs — thụt lề: < path|query|header|body tên: kiểu · > mã {phản hồi} · ! mã LỖI · @ OpenAPI\nPOST /api/x | Mô tả ngắn | R1\n  < body field: kiểu, bắt buộc\n  > 200 {id: uuid}\n  ! 400 INVALID_INPUT · 404 NOT_FOUND\n\n[decisions]\n// id | lựa chọn | lý do | phương án bị loại\nD1 | Lựa chọn | Lý do | Phương án khác\n\n[risks]\n// id | high|med|low | rủi ro | cách giảm\nK1 | med | Rủi ro | Cách giảm\n\n[tests]\nTC1 | R1.1 | Đầu vào cụ thể: dữ liệu ban đầu và lời gọi API | Kết quả quan sát được: phản hồi và dữ liệu sau khi chạy\n\n[phases]\n// id | tên | mục tiêu\nP1 | Nền tảng | Mục tiêu giai đoạn\n\n[verify]\n- Code đúng chuẩn format/lint của repo\n- Toàn bộ test pass\n',
     XL: '\n[nfr]\n// id | perf|sec|a11y|ops | yêu cầu đo được\nN1 | perf | p95 < 300ms\n\n[flow]\n// tên: A>B: thông điệp ; B>C: ...\nchinh: User>UI: thao tác ; UI>API: gọi ; API>DB: truy vấn\n\n[questions]\n// id | open|closed | câu hỏi | ai trả lời\nQ1 | open | Câu hỏi còn mở? | PO\n\n[log]\n// ngày | task | st | ghi chú\n{{today}} | - | - | Khởi tạo spec\n'
   };
   // Put the standard header row under every table section (replaces an existing header-like comment).
@@ -334,12 +373,13 @@
     var d = new Date(), today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
-    if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo');
+    if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo').replace('  > Tiêu chí để biết task đã đúng', '  > (R1.1) Tiêu chí để biết task đã đúng');
+    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | Viết và chạy test e2e theo [tests] | T1 | R1 | todo\n  > Mọi test case trong [tests] pass\n');
     return fmt(s);
   }
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);

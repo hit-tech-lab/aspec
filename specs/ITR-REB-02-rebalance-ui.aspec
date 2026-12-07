@@ -32,9 +32,9 @@ R3 | should | Lần chạy thất bại được làm nổi bật
 // id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm
 T1 | - | Trang danh sách các lần chạy | - | R1 | todo
   file: web/src/pages/rebalance/RunsPage.tsx
-  check: Hiện 12 kỳ gần nhất, mới nhất ở trên cùng
+  check: (R1.1) Hiện 12 kỳ gần nhất, mới nhất ở trên cùng
 T2 | - | Ngăn chi tiết một lần chạy | T1 | R2 | todo
   file: web/src/pages/rebalance/RunDetail.tsx
-  check: Bấm một dòng → thấy lệnh mua/bán và tỷ trọng trước/sau
+  check: (R2.1) Bấm một dòng → thấy lệnh mua/bán và tỷ trọng trước/sau
 T3 | - | Nhãn lỗi cho lần chạy thất bại | T1 | R3 | todo
-  check: Run FAILED có nhãn đỏ và hiện lý do lỗi
+  check: (R3.1) Run FAILED có nhãn đỏ và hiện lý do lỗi

@@ -107,6 +107,15 @@ K1 | high | Lỗi giữa chừng: đã bán nhưng chưa mua | Lưu từng lện
 K2 | med | Giá đổi giữa lúc tính và lúc đặt lệnh | Dùng lệnh giới hạn ±1% so với giá lúc tính
 K3 | low | Làm tròn làm tỷ trọng lệch nhẹ | Chấp nhận lệch dưới 1 lô, ghi vào kết quả run
 
+[tests]
+// id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi
+TC1 | R1.2 | Kỳ 2026-12 chưa có danh mục; POST /api/rebalance/runs {period: "2026-12"} | 202; GET run → status SKIPPED; không có trade_tx nào
+TC2 | R4.1, R5.1 | Danh mục 4 lệnh; broker sandbox lỗi ở lệnh thứ 3; POST rồi GET run | status FAILED; 2 trade_tx đã lưu; holdings chỉ phản ánh 2 lệnh đã khớp; có 1 sự kiện RebalanceFailed
+TC3 | R3, R5 | Danh mục cũ A,B; mới B,C (chia đều); POST rồi GET run | A bán hết; B,C lệch tỷ trọng dưới 1 lô; mọi trade_tx có run_id; holdings khớp lệnh đã khớp
+TC4 | R6.1 | Kỳ 2026-11 đã COMPLETED; POST lại cùng kỳ | Trả run cũ; số trade_tx không đổi
+TC5 | R2.2 | Cấu hình tỷ trọng tổng 90%; POST run | status FAILED kèm lý do tổng tỷ trọng; không có trade_tx
+TC6 | R1 | POST thiếu period | 400 kèm lỗi validation; không tạo run
+
 [phases]
 // id | tên | mục tiêu
 P1 | Tính toán | Lấy danh mục, tỷ trọng, sinh lệnh — chưa giao dịch thật
@@ -121,16 +130,17 @@ T1 | P1 | Tạo bảng lưu lịch sử rebalance | - | R5 | done
   step: Tạo rebalance_run, target_allocation, trade_tx
   step: Unique (account_id, period) trên rebalance_run
   check: Migration chạy được trên DB trống và rollback được
-  check: Tạo run trùng (account_id, period) bị DB từ chối
+  check: (R6.1) Tạo run trùng (account_id, period) bị DB từ chối
 T2 | P1 | Lấy danh mục được chọn cho kỳ | T1 | R1 | done
   file: src/main/java/com/itracker/rebalance/PortfolioSelector.java#findForPeriod
   step: Trả Optional.empty() khi kỳ chưa có danh mục
-  check: Kỳ có danh mục → trả đúng danh sách mã và tỷ trọng
-  check: Kỳ chưa có danh mục → trả Optional.empty()
+  check: (R1.1) Kỳ có danh mục → trả đúng danh sách mã và tỷ trọng
+  check: (R1.2) Kỳ chưa có danh mục → trả Optional.empty()
 T3 | P1 | Tính tỷ trọng mục tiêu cho từng mã | - | R2 | done
   file: src/main/java/com/itracker/rebalance/AllocationService.java#targetWeights
   step: Không cấu hình: chia đều; có cấu hình: tổng phải = 1 (so bằng compareTo)
-  check: 3 mã không cấu hình → mỗi mã 0.333333
+  check: (R2.1) 3 mã không cấu hình → mỗi mã 0.333333
+  check: (R2.2) Cấu hình 40% + 50% → ném lỗi tổng tỷ trọng khác 100%
 T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | doing
   file: src/main/java/com/itracker/rebalance/OrderPlanner.java#plan
   file: src/main/java/com/itracker/rebalance/Order.java
@@ -138,35 +148,41 @@ T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | d
   step: Giá trị mục tiêu = tổng tài sản × tỷ trọng
   step: qty = (mục tiêu − hiện tại) / giá, chia 100 làm tròn DOWN rồi × 100
   step: Làm tròn theo D2; trả List<Order>: lệnh SELL trước, BUY sau (D1)
-  check: Mã bị loại khỏi danh mục → lệnh bán hết
-  check: Tổng mua ≤ tiền mặt + tiền bán
+  check: (R3.1) Mã bị loại khỏi danh mục → lệnh bán hết
+  check: (R3.2) Chênh lệch 80 cổ phiếu (dưới 1 lô) → không sinh lệnh
+  check: (R3.3) Tổng mua ≤ tiền mặt + tiền bán
 T5 | P2 | Đặt lệnh qua broker: bán trước, mua sau | T4 | R4 | todo
   file: src/main/java/com/itracker/rebalance/TradeExecutor.java#execute
   step: Gửi tuần tự qua BrokerClient theo D1, lưu TradeTx sau mỗi lệnh (giảm rủi ro K1)
   step: Lệnh lỗi: dừng, ném RebalanceException kèm danh sách đã khớp
-  check: Mọi lệnh SELL được gửi trước lệnh BUY đầu tiên
-  check: Lệnh thứ 3 lỗi → không gửi lệnh 4, đã lưu TradeTx của lệnh 1–2, ném RebalanceException
+  check: (R4.1) Mọi lệnh SELL được gửi trước lệnh BUY đầu tiên
+  check: (R4.1) Lệnh thứ 3 lỗi → không gửi lệnh 4, đã lưu TradeTx của lệnh 1–2, ném RebalanceException
+  check: (R5.2) Mỗi TradeTx đã lưu có run_id của lần chạy
 T6 | P2 | Cập nhật tài sản sau khi khớp lệnh | T5 | R5 | todo
   file: src/main/java/com/itracker/rebalance/HoldingService.java#applyFills
   step: Cộng/trừ qty, tính lại avg_price khi mua, trong 1 @Transactional
-  check: Sau khi khớp, qty và avg_price của holding đúng theo các lệnh
-  check: Lỗi giữa chừng → không holding nào bị cập nhật dở
+  check: (R5.1) Sau khi khớp, qty và avg_price của holding đúng theo các lệnh
+  check: (R5.1) Lỗi giữa chừng → không holding nào bị cập nhật dở
 T7 | P3 | Lên lịch chạy theo kỳ và chống chạy trùng | T6 | R1, R6 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceJob.java
   step: @Scheduled(cron = "${itracker.rebalance.cron}")
   step: Trạng thái: PENDING → RUNNING → COMPLETED | FAILED | SKIPPED
   step: Bắt DataIntegrityViolationException khi trùng kỳ → trả run cũ (D3)
   check: Mọi bước thành công → run đi PENDING → RUNNING → COMPLETED
-  check: Gọi lại kỳ đã COMPLETED → trả run cũ, không tạo giao dịch mới
-  check: Kỳ chưa có danh mục → run = SKIPPED
+  check: (R6.1) Gọi lại kỳ đã COMPLETED → trả run cũ, không tạo giao dịch mới
+  check: (R1.2) Kỳ chưa có danh mục → run = SKIPPED
 T8 | P3 | API chạy rebalance và xem kết quả | T7 | R5, R6 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java
   step: Theo đúng hợp đồng POST /api/rebalance/runs và GET /api/rebalance/runs/{id}
-  check: Chạy kỳ 2026-12 với broker sandbox: holding khớp tỷ trọng, lệch dưới 1 lô
+  check: POST rồi GET /api/rebalance/runs/{id} trả đúng hợp đồng trong [api]
 T9 | P3 | Cảnh báo khi một lần chạy thất bại | T7 | R4 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceAlerts.java
   step: Gửi sự kiện RebalanceFailed kèm run_id và danh sách lệnh đã khớp
-  check: Run FAILED → phát đúng 1 sự kiện RebalanceFailed kèm run_id và lệnh đã khớp
+  check: (R4.1) Run FAILED → phát đúng 1 sự kiện RebalanceFailed kèm run_id và lệnh đã khớp
+T10 | P3 | Viết và chạy test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
+  file: src/test/java/com/itracker/rebalance/RebalanceE2ETest.java
+  step: Postgres thật (Testcontainers) + broker sandbox; gọi API như client thật
+  check: Mọi test case trong [tests] pass
 
 [verify]
 - Code đúng chuẩn format của repo (Spotless)

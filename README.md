@@ -1,6 +1,6 @@
 # ASPEC — Spec cho team và AI
 
-ASPEC biến một yêu cầu thành spec có cấu trúc (mục tiêu, phạm vi, yêu cầu, thiết kế, hợp đồng API, kế hoạch task), để agent làm theo từng task và người duyệt theo dõi được tiến độ.
+ASPEC biến một yêu cầu thành spec có cấu trúc (mục tiêu, phạm vi, yêu cầu, thiết kế, hợp đồng API, test case, kế hoạch task), để agent làm theo từng task và người duyệt theo dõi được tiến độ. `aspec lint` bắt buộc mỗi tiêu chí chấp nhận phải được kiểm bởi một test case hoặc một `check:` của task.
 
 - **Agent** đọc và sửa file `.aspec` qua skill `aspec` và CLI.
 - **Người** đọc, duyệt và theo dõi spec bằng `aspec.html`.
@@ -11,7 +11,7 @@ ASPEC biến một yêu cầu thành spec có cấu trúc (mục tiêu, phạm v
 aspec.html             trang xem/sửa spec (được build ra, mở thẳng bằng trình duyệt)
 skill/aspec/           skill cho agent
   SKILL.md             quy trình từ yêu cầu tới spec, các cổng duyệt
-  references/          hướng dẫn từng bước: tiếp nhận, yêu cầu, thiết kế, chia task, thực thi, cú pháp
+  references/          hướng dẫn từng bước: yêu cầu, thiết kế, test case và task, thực thi, cú pháp
   scripts/aspec.js     CLI: list · brief · ctx · set · done · log · lint · new
   scripts/aspec-core.js bộ đọc và kiểm tra spec, dùng chung cho CLI và trang
 specs/                 spec ví dụ (iTracker) — mỗi việc một file, xong thì chuyển vào specs/archive/

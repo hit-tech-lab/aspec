@@ -146,6 +146,11 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vert
 th{font-weight:500;color:var(--mut);font-size:12.5px}
 .tbl{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh)}
 .tbl tr:last-child td{border-bottom:0}.tbl tbody tr{transition:background .12s}.tbl tbody tr:hover{background:var(--hov)}
+.acid{font-family:"Geist Mono",monospace;font-size:11.5px;font-weight:600;color:var(--mut);margin-right:6px}
+.acv{display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px;margin-top:6px}.acv a,.acv button{min-height:0;height:auto;line-height:1.5;display:inline-block;box-shadow:none;font:600 11.5px "Geist Mono",monospace;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;text-decoration:none;cursor:pointer}
+.acv .tcl{color:var(--accent,#4f46e5)}.acv .miss{color:var(--bad);border-color:transparent;background:none;padding:1px 0;cursor:default}
+a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none}
+.tcs td:first-child{white-space:nowrap}.tcs .acv{margin:0}
 .cov{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .dots{display:flex;gap:4px;flex-wrap:wrap}
 .tdot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:600 9.5px "Geist Mono",monospace;border:1.5px solid var(--line2);background:var(--card);color:var(--mut);cursor:pointer;padding:0;min-height:0}
@@ -390,6 +395,7 @@ ol.stp li::before{content:counter(s);position:absolute;left:10px;top:8px;width:2
 const A = window.ASpec;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtRef = (s) => fmt(s).replace(/^\(([RN]\d+(?:\.\d+)?(?:,\s*[RN]\d+(?:\.\d+)?)*)\)\s*/, '$1 ').replace(/\b([RN]\d+)(\.\d+)?\b/g, (m, r) => `<a class="acr" href="#x-${r}">${m}</a>`).replace(/\b(TC\d+)\b/g, '<a class="acr" href="#x-$1">$1</a>');
 const fmt = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\b(WHEN|THEN|AND|IF|SHALL)\b/g, '<span class="kw kw-$1">$1</span>');
 const P_ = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
@@ -413,7 +419,7 @@ const AGENT_MD = /*__AGENTMD__*/'';
 const SKILL_FILES = /*__SKILLFILES__*/[];
 const EX_VER = (() => { let h = 5381; const t = EXAMPLES.map((e) => e.name + e.text).join('\n'); for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h >>> 0); })();
 const EX_NAME = 'Bộ ví dụ iTracker';
-const TABS = [['tong-quan', 'Tổng quan'], ['yeu-cau', 'Yêu cầu'], ['thiet-ke', 'Thiết kế'], ['cong-viec', 'Công việc'], ['theo-doi', 'Rủi ro & nhật ký'], ['kiem-tra', 'Kiểm tra']];
+const TABS = [['tong-quan', 'Tổng quan'], ['yeu-cau', 'Yêu cầu'], ['thiet-ke', 'Thiết kế'], ['kiem-thu', 'Test case'], ['cong-viec', 'Công việc'], ['theo-doi', 'Rủi ro & nhật ký'], ['kiem-tra', 'Kiểm tra']];
 const ta = $('#src');
 let doc, fileHandle = null, lastMod = 0, fileName = '', curTab = 'tong-quan', specKey = 'x', fph = '', tq = '', curTask = null, pendSt = null;
 let col = null, cur = -1, view = 'spec', dirName = '', lq = '', llv = '';
@@ -458,11 +464,15 @@ function render() {
       <div class="card out"><h3>Ngoài phạm vi</h3><ul class="ctx">${sc.items.filter((i) => i.k !== 'in').map((i) => `<li>${ic('x')}<span>${fmt(i.text)}</span></li>`).join('') || '<li>–</li>'}</ul></div></div>`;
   sec('tong-quan', 'Bối cảnh & phạm vi', '', cx);
   // Requirements
+  const cov = A.coverage(doc), tcs = A.rows(doc, 'tests');
+  const acCov = (a) => { if (!tasks.length && !tcs.length) return ''; const c = cov[a.id];
+    if (!c.tests.length && !c.checks.length) return `<div class="acv"><span class="miss">${a.req.pri === 'could' ? 'chưa có test' : '⚠ chưa được kiểm ở đâu'}</span></div>`;
+    return `<div class="acv">${c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}" title="Test case e2e">${esc(t)}</a>`).join('')}${[...new Set(c.checks.map((k) => k.task))].map((t) => `<button data-open="${esc(t)}" title="check: của task">${esc(t)}</button>`).join('')}</div>`; };
   const tdots = (ts) => `<span class="dots">${ts.map((t) => `<button class="tdot ${esc(t.st || 'todo')}" data-open="${esc(t.id)}" title="${esc(t.id + ' · ' + t.title + ' · ' + (ST_VI[t.st] || 'Chưa làm'))}">${esc(t.id.replace(/^T/, ''))}</button>`).join('')}</span>`;
   if (reqs.length) sec('yeu-cau', 'Yêu cầu', '', `<div class="grid">${reqs.map((r) => {
-    const ac = r.sub.filter((x) => x.k === '>'), notes = r.sub.filter((x) => x.k !== '>'), ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
+    const ac = A.acList(doc).filter((a) => a.req === r), notes = r.sub.filter((x) => x.k !== '>'), ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
     return `<div class="card" id="x-${esc(r.id)}"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || '')}</span></div>
-      <div style="font-weight:600;font-size:16px;line-height:1.4">${fmt(r.text)}</div>${ac.length ? `<ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul>` : ''}
+      <div style="font-weight:600;font-size:16px;line-height:1.4">${fmt(r.text)}</div>${ac.length ? `<ul class="ac">${ac.map((x) => `<li><span class="acid">${esc(x.id)}</span>${fmt(x.text)}${acCov(x)}</li>`).join('')}</ul>` : ''}
       ${notes.map((x) => `<div class="mut sm" style="margin-top:6px">${fmt(x.text)}</div>`).join('')}
       ${tasks.length ? `<div class="cov">${ts.length ? `${tdots(ts)}<span class="meter"><i style="width:${(d / ts.length) * 100}%"></i></span><span class="sm mono">${d}/${ts.length}</span>` : `<span class="sm" style="color:var(--bad)">${ic('alert')} Chưa có task thực hiện</span>`}</div>` : ''}</div>`; }).join('')}</div>`);
   if (nfr.length) sec('yeu-cau', 'Yêu cầu phi chức năng', '', `<div class="tbl"><table><thead><tr><th>ID</th><th>Loại</th><th>Yêu cầu</th></tr></thead><tbody>${nfr.map((r) => `<tr id="x-${esc(r.id)}"><td><span class="id">${esc(r.id)}</span></td><td>${esc(r.kind)}</td><td>${fmt(r.text)}</td></tr>`).join('')}</tbody></table></div>`);
@@ -478,6 +488,9 @@ function render() {
   if (flows.length) sec('thiet-ke', 'Luồng xử lý', '', flows.map((f, i) => `<div style="margin-bottom:14px">${viewer('flow' + i, 'seq', { name: f.name, steps: f.steps })}</div>`).join(''));
   if (dec.length) sec('thiet-ke', 'Quyết định thiết kế', '', `<div class="grid">${dec.map((d) => `<div class="card adr" id="x-${esc(d.id)}"><div class="hd"><span class="id">${esc(d.id)}</span></div>
     <div class="ch">${ic('check')}<span>${fmt(d.choice)}</span></div><div class="sm" style="margin:8px 0 0 28px">${fmt(d.why)}</div>${d.alt ? `<div class="rej">${ic('x')}<span>Đã loại: <s>${fmt(d.alt)}</s></span></div>` : ''}</div>`).join('')}</div>`);
+  // Test cases
+  if (tcs.length) { const run = tasks.filter(A.isTestRunner);
+    sec('kiem-thu', 'Test case', run.length ? `Chạy bởi ${run.map((t) => t.id).join(', ')}` : '', `${run.length ? `<div class="lnk" style="margin-bottom:12px">${run.map((t) => `<button class="lk" data-open="${esc(t.id)}">${sic(t.st)}<span class="id">${esc(t.id)}</span><span class="t">${esc(t.title)}</span></button>`).join('')}</div>` : ''}<div class="tbl tcs"><table><thead><tr><th>ID</th><th>Kiểm tiêu chí</th><th>Đầu vào</th><th>Kết quả mong đợi</th></tr></thead><tbody>${tcs.map((c) => `<tr id="x-${esc(c.id)}"><td><span class="id">${esc(c.id)}</span></td><td><div class="acv">${A.list(c.covers).map((r) => `<a href="#x-${esc(r.split('.')[0])}">${esc(r)}</a>`).join('')}</div></td><td>${fmt(c.input)}</td><td>${fmt(c.expect)}</td></tr>`).join('')}</tbody></table></div>`); }
   // Work
   let pl = '';
   if (phases.length) pl += `<div class="phases">${phases.map((p) => { const pt = tasks.filter((t) => t.phase === p.id), d = pt.filter((t) => t.st === 'done').length;
@@ -497,7 +510,7 @@ function render() {
   // Trace
   if (reqs.length && tasks.length) sec('yeu-cau', 'Truy vết', '', `<div class="tbl"><table><thead><tr><th>Yêu cầu</th><th>Mức</th><th>Tiêu chí</th><th>Task</th><th>Tiến độ</th></tr></thead><tbody>${reqs.concat(nfr).map((r) => {
     const ts = tasks.filter((t) => A.list(t.reqs).includes(r.id)), d = ts.filter((t) => t.st === 'done').length;
-    return `<tr><td><span class="id">${esc(r.id)}</span> ${fmt(r.text)}</td><td>${esc(r.pri || r.kind || '')}</td><td class="mono">${r.sub.filter((x) => x.k === '>').length}</td><td>${ts.length ? tdots(ts) : '<span style="color:var(--bad)">chưa có</span>'}</td><td class="mono">${ts.length ? d + '/' + ts.length : '–'}</td></tr>`; }).join('')}</tbody></table></div>`);
+    return `<tr><td><span class="id">${esc(r.id)}</span> ${fmt(r.text)}</td><td>${esc(r.pri || r.kind || '')}</td><td class="mono">${(() => { const a = A.acList(doc).filter((x) => x.req === r), k = a.filter((x) => cov[x.id] && (cov[x.id].tests.length || cov[x.id].checks.length)).length; return a.length ? `<span style="${k < a.length && r.pri !== 'could' ? 'color:var(--bad)' : ''}" title="tiêu chí đã có test / tổng">${k}/${a.length} có test</span>` : '–'; })()}</td><td>${ts.length ? tdots(ts) : '<span style="color:var(--bad)">chưa có</span>'}</td><td class="mono">${ts.length ? d + '/' + ts.length : '–'}</td></tr>`; }).join('')}</tbody></table></div>`);
   // Risks & log
   if (risks.length) sec('theo-doi', 'Rủi ro', '', `<div class="grid">${risks.map((r) => `<div class="card risk ${esc(r.lvl)}" id="x-${esc(r.id)}"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.lvl)}">${esc(r.lvl)}</span></div>
     <div style="font-weight:600">${fmt(r.risk)}</div><div class="fix">${ic('shield')}<span>${fmt(r.fix)}</span></div></div>`).join('')}</div>`);
@@ -512,7 +525,7 @@ function render() {
     + `<h3 class="sub">Mục bắt buộc của cấp ${esc(doc.level)}</h3><div class="reqlist">${reqd.map((x) => `<span class="rq">${ic('check')}[${esc(x)}]</span>`).join('')}</div>`);
   // ---------- tabs ----------
   const live = TABS.filter((t) => T[t[0]].length);
-  const cnt = { 'yeu-cau': reqs.length, 'cong-viec': s.total ? s.done + '/' + s.total : '', 'theo-doi': openQ ? openQ + ' mở' : '', 'kiem-tra': errs ? errs : warns || '' };
+  const cnt = { 'kiem-thu': A.rows(doc, 'tests').length || '', 'yeu-cau': reqs.length, 'cong-viec': s.total ? s.done + '/' + s.total : '', 'theo-doi': openQ ? openQ + ' mở' : '', 'kiem-tra': errs ? errs : warns || '' };
   $('#main').innerHTML = live.map((t) => `<div class="tab" id="${t[0]}">${T[t[0]].join('')}</div>`).join('');
   $('#nav').innerHTML = live.map((t) => `<a href="#${t[0]}">${t[1]}${cnt[t[0]] !== '' && cnt[t[0]] != null ? `<span class="cnt${t[0] === 'kiem-tra' && errs ? ' err' : ''}">${esc(cnt[t[0]])}</span>` : ''}</a>`).join('');
   document.title = (m.id ? m.id + ' — ' : '') + 'ASPEC';
@@ -601,9 +614,10 @@ function openTask(id) {
       ${pendSt === 'done' && ac.length ? `<div class="sm">Chỉ chuyển sang Xong khi đã kiểm chứng đủ ${ac.length} tiêu chí của task.</div>` : ''}${pendSt === 'blocked' ? '<div class="sm">Nhớ ghi lý do vào [log] để người khác biết vì sao bị chặn.</div>' : ''}
       <div class="acts"><button data-cf="0">Hủy</button><button class="go ${pendSt}" data-cf="1">${ic(ST_IC[pendSt])}Xác nhận: ${ST_VI[pendSt]}</button></div></div>` : ''}
     <div class="tcols"><div>
-      ${ac.length ? `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><ul class="ac">${ac.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul></div>` : `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><span class="sm" style="color:var(--bad)">Chưa có tiêu chí — thêm dòng "check: …" dưới task</span></div>`}
+      ${ac.length ? `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><ul class="ac">${ac.map((x) => `<li>${fmtRef(x.text)}</li>`).join('')}</ul></div>` : `<div class="blk"><h3>${ic('check')}Tiêu chí kiểm chứng</h3><span class="sm" style="color:var(--bad)">Chưa có tiêu chí — thêm dòng "check: …" dưới task</span></div>`}
+      ${(() => { const tc = (A.context(doc, t.id) || {}).tests || []; return tc.length ? `<div class="blk"><h3>${ic('check')}Test case cần chạy</h3><div class="tbl tcs"><table><tbody>${tc.map((c) => `<tr><td><a class="acr" href="#x-${esc(c.id)}">${esc(c.id)}</a></td><td class="sm">${fmt(c.input)}<div class="mut">→ ${fmt(c.expect)}</div></td></tr>`).join('')}</tbody></table></div></div>` : ''; })()}
       ${st.length ? `<div class="blk"><h3>${ic('list')}Các bước</h3><ol class="stp">${st.map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ol></div>` : ''}
-      ${reqs.length ? `<div class="blk"><h3>${ic('req')}Đáp ứng yêu cầu</h3><div style="display:grid;gap:10px">${reqs.map((r) => `<div class="card" style="box-shadow:none;padding:12px 14px"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || r.kind || '')}</span></div><div style="font-weight:600">${fmt(r.text)}</div>${r.sub.filter((x) => x.k === '>').length ? `<ul class="ac">${r.sub.filter((x) => x.k === '>').map((x) => `<li>${fmt(x.text)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>` : ''}
+      ${reqs.length ? `<div class="blk"><h3>${ic('req')}Đáp ứng yêu cầu</h3><div style="display:grid;gap:10px">${reqs.map((r) => `<div class="card" style="box-shadow:none;padding:12px 14px"><div class="hd"><span class="id">${esc(r.id)}</span><span class="pill p-${esc(r.pri)}">${esc(r.pri || r.kind || '')}</span></div><div style="font-weight:600">${fmt(r.text)}</div>${A.acList(doc).filter((x) => x.req === r).length ? `<ul class="ac">${A.acList(doc).filter((x) => x.req === r).map((x) => `<li><span class="acid">${esc(x.id)}</span>${fmt(x.text)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>` : ''}
     </div><div>
       ${f.length ? `<div class="blk"><h3>${ic('file')}File sẽ sửa</h3><div class="files">${f.map((x) => fileRow(x.text)).join('')}</div></div>` : ''}
       ${ctxBlock(t.id)}
@@ -1059,12 +1073,13 @@ function setLv(l) { pick = l; $('#lvs').innerHTML = A.LEVELS.map((x) => `<button
 $('#qs').onchange = score; $('#lvs').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (b) setLv(b.dataset.lv); };
 $('#bNew').onclick = () => { score(); $('#dNew').showModal(); };
 $('#bMake').onclick = () => { if (col) { const t = A.template(pick), id = 'NEW-' + String(col.length + 1).padStart(2, '0'); col.push({ name: id + '.aspec', text: t.replace(/^id: .*$/m, 'id: ' + id) }); openSpec(col.length - 1); $('#dNew').close(); openEd(true); toast('Đã thêm spec mới vào danh sách — nhớ tải về và lưu vào thư mục'); return; } ta.value = A.template(pick); fileName = ''; curTab = 'tong-quan'; changed(false); $('#dNew').close(); openEd(true); toast('Đã tạo mẫu cấp ' + pick); };
-const SEC_VI = { meta: 'meta — id, title, level, status', goal: 'goal — why, outcome', tasks: 'tasks — việc + tiêu chí kiểm chứng', context: 'context — stack, ràng buộc', scope: 'scope — trong/ngoài', reqs: 'reqs — yêu cầu + tiêu chí', 'design*': 'components | data | api', decisions: 'decisions — lựa chọn + lý do', risks: 'risks — rủi ro + giảm thiểu', phases: 'phases — giai đoạn', verify: 'verify — tiêu chí hoàn thành chung', nfr: 'nfr — phi chức năng', flow: 'flow — luồng tuần tự', questions: 'questions — câu hỏi mở', log: 'log — nhật ký phiên' };
+const SEC_VI = { meta: 'meta — id, title, level, status', goal: 'goal — why, outcome', tasks: 'tasks — việc + tiêu chí kiểm chứng', context: 'context — stack, ràng buộc', scope: 'scope — trong/ngoài', reqs: 'reqs — yêu cầu + tiêu chí', 'design*': 'components | data | api', decisions: 'decisions — lựa chọn + lý do', risks: 'risks — rủi ro + giảm thiểu', phases: 'phases — giai đoạn', verify: 'verify — tiêu chí hoàn thành chung', tests: 'tests — test case e2e', nfr: 'nfr — phi chức năng', flow: 'flow — luồng tuần tự', questions: 'questions — câu hỏi mở', log: 'log — nhật ký phiên' };
 const GATE = { S: 'Không cần duyệt trước', M: 'Duyệt [reqs]', L: 'Duyệt [reqs] + thiết kế', XL: 'Duyệt [reqs], thiết kế, [phases]' };
 $('#stdBody').innerHTML = `<h3>Quy trình chung (mọi công cụ, mọi agent)</h3>
   <ol class="steps"><li><b>Phân cấp</b> — trả lời 5 câu hỏi → S, M, L hoặc XL.</li><li><b>Làm rõ</b> — agent hỏi lại chỗ mơ hồ, ghi vào [questions].</li>
   <li><b>Yêu cầu</b> — [goal] [scope] [reqs]: viết CÁI GÌ, mỗi yêu cầu có tiêu chí WHEN … THEN ….</li><li><b>Thiết kế</b> — [design] [components] [data] [api] [flow] [decisions]: viết LÀM SAO.</li>
-  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có tiêu chí <code>check:</code>.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
+  <li><b>Test case</b> — [tests]: viết sau thiết kế, từ các tiêu chí <code>ac:</code>; bắt buộc khi spec có [api] hoặc [flow].</li>
+  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có <code>check:</code> ghi tiêu chí nó kiểm, vd. <code>(R3.2)</code>; thêm 1 task chạy test e2e theo [tests].</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
   <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>check:</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
   <h3 class="sub">Mục bắt buộc theo cấp</h3>
   <div class="tbl"><table><thead><tr><th>Cấp</th><th>Thêm mục</th><th>Cổng duyệt</th></tr></thead><tbody>${A.LEVELS.map((l) => `<tr><td><b>${LV_VI[l]}</b></td><td>${A.REQUIRED[l].map((x) => esc(SEC_VI[x] || x)).join('<br>')}</td><td>${GATE[l]}</td></tr>`).join('')}</tbody></table></div>
@@ -1076,7 +1091,7 @@ in: … / out: …               // scope: trong / ngoài phạm vi
 // id | cột | cột            // hàng tiêu đề của mục dạng bảng
 ID | cột | cột               // một dòng bảng; ô trống = -
   ac: WHEN x THEN y          // dòng con của yêu cầu: tiêu chí chấp nhận
-  check: …                   // dòng con của task: tiêu chí kiểm chứng
+  check: (R1.2) …            // dòng con của task: unit/integration test, ghi tiêu chí nó kiểm
   step: …                    // dòng con của task: bước làm
   file: src/File.java#ham    // dòng con của task: file (và hàm) sẽ sửa
 ten: A>B: msg ; B>C: msg     // flow
@@ -1085,7 +1100,8 @@ POST /api/x | mô tả | R1     // [api], dòng con:
   res: 200 {id: uuid}        //   phản hồi
   err: 400 INVALID · 404 X   //   lỗi
   note: …                    //   xác thực, quyền, ghi chú
-  file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI</pre>
+  file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI
+TC1 | R1.2 | đầu vào | kết quả  // [tests]: test case e2e; R1.2 = tiêu chí ac thứ 2 của R1</pre>
   <div class="tbl"><table><thead><tr><th>Mục</th><th>Cột</th></tr></thead><tbody>${Object.entries(A.COLS).map(([k, v]) => `<tr><td class="mono">[${k}]</td><td class="mono sm">${v.join(' | ')}</td></tr>`).join('')}</tbody></table></div>`;
 $('#bStd').onclick = () => $('#dStd').showModal();
 

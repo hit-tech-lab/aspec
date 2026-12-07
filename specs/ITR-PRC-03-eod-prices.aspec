@@ -26,7 +26,7 @@ R2 | must | Thử lại khi nhà cung cấp lỗi
 [tasks]
 // id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm
 T1 | - | Job lấy giá đóng cửa theo lô | - | R1 | todo
-  check: Sau khi job chạy, mọi mã đang theo dõi đều có giá đóng cửa của ngày
+  check: (R1.1) Sau khi job chạy, mọi mã đang theo dõi đều có giá đóng cửa của ngày
 
 [questions]
 // id | open/closed | câu hỏi | ai trả lời
