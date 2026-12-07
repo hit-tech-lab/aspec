@@ -37,7 +37,7 @@
     questions: '// id | open/closed | question | who answers',
     phases: '// id | name | goal',
     tasks: '// id | phase | title | depends on | reqs | status (todo/doing/done/blocked) — sub-lines: check: · step: · file: path#method',
-    tests: '// id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected',
+    tests: '// acceptance test cases — run all before closing the spec · id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected',
     log: '// date | task | status | note',
     glossary: '// term | meaning'
   };
@@ -193,11 +193,9 @@
     });
     var needTests = rows(doc, 'api').some(function (a) { return ENTRY.test(a.sig); }) || rows(doc, 'flow').length > 0;
     if (needTests && !tests.length) add('err', 'Spec có [api] hoặc [flow] nên cần mục [tests] với test case cho từng điểm vào', (doc.sec.api || doc.sec.flow).line);
-    if (tasks.length) { var trun = testRunners(doc);
-      tests.forEach(function (c) { if (!trun[c.id].length) { var e = testEntry(doc, c);
-        add('err', c.id + ': chưa có task nào chạy test case này — ghi ' + c.id + ' vào check: của task làm ' + (e ? e.sig : 'điểm vào mà nó gọi'), c.line); } }); }
+
     tasks.forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (!refOk(r)) add('warn', t.id + ': check trỏ tới tiêu chí ' + r + ' không tồn tại', x.line); }); });
-      tcIds(checkText(t)).forEach(function (c) { if (ids[c] !== 'tests') add('warn', t.id + ': test case ' + c + ' không tồn tại', t.line); }); });
+      if (tcIds(checkText(t)).length) add('warn', t.id + ': check không ghi test case (TC…) — test case là nghiệm thu của cả spec, chạy khi đóng spec; check ghi điều task cần kiểm', t.line); });
     if (tasks.length) {
       var cov = coverage(doc);
       acs.forEach(function (a) { if (a.req.pri === 'could') return; var c = cov[a.id];
@@ -317,7 +315,7 @@
     return rows(doc, 'api').map(function (a) { var re = apiRe(a.sig);
       return { api: a, write: isWrite(a.sig), flows: re ? flows.filter(function (f) { return f.steps.some(function (x) { return re.test(x.msg); }); }).map(function (f) { return f.name; }) : [],
         tests: re ? tests.filter(function (t) { return re.test(t.input) || (isOut(a.sig) && re.test(t.expect)); }).map(function (t) { return t.id; }) : [],
-        tasks: (function () { var tr = testRunners(doc), out = []; tests.forEach(function (t) { if (re && re.test(t.input) && testEntry(doc, t) === a) (tr[t.id] || []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); }); return out; })() }; });
+        tasks: re ? rows(doc, 'tasks').filter(function (t) { return re.test(t.title + ' \n ' + t.sub.map(function (x) { return x.text; }).join(' \n ')); }).map(function (t) { return t.id; }) : [] }; });
   }
   function riskCover(doc) {
     var out = {};
@@ -445,7 +443,7 @@
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
     if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo').replace('  > Tiêu chí để biết task đã đúng', '  > (R1.1) Tiêu chí để biết task đã đúng');
-    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | API tạo x (POST /api/x) | T1 | R1 | todo\n  > TC1 pass\n');
+    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | API tạo x (POST /api/x) | T1 | R1 | todo\n  > Request hợp lệ → 200, x được lưu vào DB và đọc lại đúng các trường\n');
     return fmt(s);
   }
 

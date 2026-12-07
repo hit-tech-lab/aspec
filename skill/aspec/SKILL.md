@@ -17,7 +17,7 @@ Spec đặt ở `specs/<ID>-<tên-ngắn>.aspec` (vd. `specs/ITR-REB-01-rebalanc
 |---|---|---|
 | 1. Yêu cầu | Tìm hiểu repo, chọn cấp S/M/L/XL, hỏi chỗ chưa rõ, `aspec new <cấp>`; viết [goal] [context] [scope] [reqs] với `ac:` | `references/1-requirements.md` |
 | 2. Thiết kế (L, XL) | [design] [flow] [data] [components] [api] [decisions] [risks] | `references/2-design.md` |
-| 3. Test case và task | [tests] từ các `ac:`; [phases] [tasks] với `check:`; [verify] | `references/3-tests-tasks.md` |
+| 3. Test case và task | [tests] nghiệm thu contract và spec; [phases] [tasks] với `check:`; [verify] | `references/3-tests-tasks.md` |
 | 4. Duyệt | `aspec lint` sạch lỗi `E` → `status: review` → tóm tắt vài dòng → chờ | — |
 | 5. Thực thi | Vòng `ctx` → viết test → code → kiểm chứng → `done` | `references/4-execution.md` |
 
@@ -29,18 +29,17 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 1. Mỗi yêu cầu (từ cấp M) có ít nhất một `ac: WHEN … THEN …`. Tiêu chí được đánh số theo thứ tự: `ac` thứ 2 của R3 là **R3.2**.
 2. Mỗi task có ít nhất một `check:`. Check kiểm một tiêu chí thì ghi số tiêu chí ở đầu: `check: (R3.2) Chênh lệch dưới 1 lô → không đặt lệnh`.
 3. Mỗi tiêu chí `must` phải được kiểm ở đâu đó: bởi một test case trong [tests] hoặc một `check:` ghi số của nó (`should` thiếu thì cảnh báo).
-4. Spec có [api] hoặc [flow] thì phải có [tests]. Mỗi test case phải có một task ghi mã của nó trong `check:` (vd. `check: TC1–TC7 pass`).
+4. Spec có [api] hoặc [flow] thì phải có [tests].
 5. Mỗi điểm vào có ghi dữ liệu (POST, PUT, PATCH, DELETE, CONSUME, JOB) có trong một [flow]: một bước ghi đúng điểm vào, vd. `Client>RebalanceController: POST /api/rebalance/runs`.
 6. Mỗi điểm vào trong [api] được ít nhất một test case gọi (cột đầu vào ghi đúng `METHOD /path`, `CONSUME topic` hoặc `JOB tên`); mỗi `PUBLISH topic` được kiểm ở cột kết quả của một test case.
 7. Mỗi rủi ro `high` được kiểm: ghi mã rủi ro (K1) vào cột tiêu chí của test case hoặc vào `check: (K1) …`.
 8. Mỗi yêu cầu `must` có task thực hiện; phụ thuộc giữa task không có vòng; ID nhắc tới phải tồn tại.
 9. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
 
-## Test — task nào viết test gì
-- **Unit test**: task chỉ có logic (tính toán, kiểm tra, chuyển đổi), không chạm DB hay hệ thống ngoài. Mỗi `check:` là một unit test.
-- **Integration test**: task chạm DB, hàng đợi, API ngoài. Mỗi `check:` là một integration test chạy với thành phần thật hoặc bản sandbox của nó.
-- **Test e2e**: các test case trong [tests], gọi hệ thống từ một điểm vào như bên ngoài gọi thật. Viết sau thiết kế, từ các `ac:`, xếp theo điểm vào. Task làm điểm vào nào thì chạy test case của điểm vào đó.
-Viết test trước khi code; task chỉ `done` khi mọi `check:` đã có test pass.
+## Test
+- **`check:` của task**: ghi điều task cần kiểm, cụ thể và quan sát được (tính ra gì, lưu DB ra sao, gọi lại trả gì). Bạn tự chọn unit test hay integration test cho từng check theo việc task chạm tới và quy ước của repo. Viết test trước khi code; task chỉ `done` khi mọi check đã có test pass.
+- **[tests]**: bộ test case nghiệm thu contract và cả spec, gọi qua điểm vào như bên ngoài gọi. Không gắn vào task. Chạy toàn bộ trước khi đóng spec; tất cả phải pass.
+- Logic tính toán kiểm ở `check:` của task làm logic đó; không viết test case trong [tests] chỉ để kiểm lại phép tính.
 
 ## Nguyên tắc
 - Không viết code khi spec còn `draft` hoặc `review` (trừ cấp S).

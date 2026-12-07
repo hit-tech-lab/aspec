@@ -53,7 +53,7 @@ Hàng tiêu đề viết bằng tiếng Anh. `aspec new` tạo sẵn các hàng 
 | [risks] | bảng | `id \| high,med,low \| rủi ro \| cách giảm` |
 | [phases] | bảng | `id \| tên \| mục tiêu` |
 | [tasks] | bảng | `id \| giai đoạn \| việc cần làm \| cần xong trước \| đáp ứng yêu cầu \| trạng thái`; dòng con `check:` `step:` `file:` |
-| [tests] | bảng | `id \| tiêu chí kiểm (R1.1, R2, K1) \| đầu vào (có điểm vào được gọi) \| kết quả mong đợi` — test case e2e, xếp theo điểm vào |
+| [tests] | bảng | `id \| tiêu chí kiểm (R1.1, R2, K1) \| đầu vào (có điểm vào được gọi) \| kết quả mong đợi` — test case nghiệm thu, xếp theo điểm vào, không gắn vào task |
 | [verify] | `- mục` | tiêu chí hoàn thành chung của cả spec |
 | [questions] | bảng | `id \| open,closed \| câu hỏi \| ai trả lời` |
 | [log] | bảng | `ngày \| task \| trạng thái \| ghi chú` |
@@ -102,6 +102,6 @@ T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | d
 ```
 TC2 | R4.1, R5.1, K1 | 4 lệnh; broker lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; 2 trade_tx đã lưu
 ```
-`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6; `K1` là rủi ro. Cột đầu vào ghi đúng điểm vào được gọi (`POST /api/x`, `CONSUME topic`, `JOB tên`). Task làm điểm vào đó chạy test case: `check: TC1–TC7 pass`.
+`R4.1` là tiêu chí `ac:` thứ nhất của R4; `R6` là mọi tiêu chí của R6; `K1` là rủi ro. Cột đầu vào ghi đúng điểm vào được gọi (`POST /api/x`, `CONSUME topic`, `JOB tên`). Test case không gắn vào task; chạy toàn bộ trước khi đóng spec.
 
 File cũ dùng ký hiệu (`>` `-` `@` `<` `!` `+`) vẫn đọc được; `aspec fmt` đổi chúng sang từ khóa.

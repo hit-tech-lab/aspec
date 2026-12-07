@@ -125,19 +125,16 @@ K2 | med | Giá đổi giữa lúc tính và lúc đặt lệnh | Dùng lệnh g
 K3 | low | Làm tròn làm tỷ trọng lệch nhẹ | Chấp nhận lệch dưới 1 lô, ghi vào kết quả run
 
 [tests]
-// id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected
-TC1 | R1.2 | Kỳ 2026-12 chưa có danh mục; POST /api/rebalance/runs {accountId: A, period: "2026-12"}; GET /api/rebalance/runs/{id} | POST 202; GET → status SKIPPED, orders rỗng; không có trade_tx
-TC2 | R4.1, R5.1, K1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; orders 1–2 FILLED, không có lệnh 4; holdings chỉ phản ánh 2 lệnh đã khớp; phát đúng 1 PUBLISH rebalance.failed có runId và 2 lệnh đã khớp
-TC3 | R3, R5 | Danh mục cũ A,B; mới B,C (chia đều); POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | A bán hết; B,C lệch tỷ trọng dưới 1 lô; mọi trade_tx có run_id; holdings khớp lệnh đã khớp
-TC4 | R6.1 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | 200 trả runId cũ; số trade_tx không đổi
-TC5 | R2.2 | Cấu hình tỷ trọng tổng 90%; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED kèm lý do tổng tỷ trọng; không có trade_tx
-TC6 | R1 | POST /api/rebalance/runs thiếu period | 400 INVALID_PERIOD; không tạo run
-TC7 | R6 | Run kỳ 2026-12 đang RUNNING; POST /api/rebalance/runs cùng kỳ | 409 RUN_IN_PROGRESS; vẫn chỉ có 1 run của kỳ
-TC8 | R5 | Account A có run các kỳ 2026-10, 2026-11, 2026-12; GET /api/rebalance/runs?accountId=A&limit=2 | 200; items là 2026-12 rồi 2026-11; nextCursor khác null
-TC9 | R5 | Run R1 của account A; GET /api/rebalance/runs/{id} với id = R1 | 200; orders và holdings đúng như đã lưu
-TC10 | R5 | Token chỉ có quyền account B; GET /api/rebalance/runs/{id} với run của account A | 403 FORBIDDEN; không lộ dữ liệu run
-TC11 | R1 | Account A, B có danh mục kỳ 2026-12; C chưa có; JOB rebalance-monthly chạy | A, B có run COMPLETED; C có run SKIPPED
-TC12 | R6.1 | Kỳ 2026-12 đã chạy xong; JOB rebalance-monthly chạy lại | Không tạo run mới; số trade_tx không đổi
+// acceptance test cases — run all before closing the spec · id | covers (R1.1, R2, K1…) | input (given data + entry called) | expected
+TC1 | R1, R3, R5 | Account A có danh mục kỳ 2026-12; POST /api/rebalance/runs {accountId: A, period: "2026-12"}; GET /api/rebalance/runs/{id} | POST 202; GET → status COMPLETED, có orders; holdings của A đã cập nhật theo các lệnh khớp
+TC2 | R4.1, R5.1, K1 | 4 lệnh; broker lỗi ở lệnh 3; POST /api/rebalance/runs; GET /api/rebalance/runs/{id} | status FAILED; orders 1–2 FILLED, không có lệnh 4; holdings chỉ phản ánh 2 lệnh đã khớp; phát đúng 1 PUBLISH rebalance.failed có runId và 2 lệnh đã khớp
+TC3 | R6.1 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | 200 trả runId cũ; số trade_tx không đổi
+TC4 | R6 | Run kỳ 2026-12 đang RUNNING; POST /api/rebalance/runs cùng kỳ | 409 RUN_IN_PROGRESS; vẫn chỉ có 1 run của kỳ
+TC5 | R1 | POST /api/rebalance/runs thiếu period | 400 INVALID_PERIOD; không tạo run
+TC6 | R5 | Account A có run các kỳ 2026-10, 2026-11, 2026-12; GET /api/rebalance/runs?accountId=A&limit=2 | 200; items là 2026-12 rồi 2026-11; nextCursor khác null
+TC7 | R5 | Token chỉ có quyền account B; GET /api/rebalance/runs/{id} với run của account A | 403 FORBIDDEN; không lộ dữ liệu run
+TC8 | R1 | Account A, B có danh mục kỳ 2026-12; C chưa có; JOB rebalance-monthly chạy | A, B có run COMPLETED; C có run SKIPPED
+TC9 | R6.1 | Kỳ 2026-12 đã chạy xong; JOB rebalance-monthly chạy lại | Không tạo run mới; số trade_tx không đổi
 
 [phases]
 // id | name | goal
@@ -193,25 +190,30 @@ T7 | P3 | Chạy rebalance theo lịch hằng tháng (JOB rebalance-monthly) | T
   step: Bắt DataIntegrityViolationException khi trùng kỳ → trả run cũ (D3)
   check: Mọi bước thành công → run đi PENDING → RUNNING → COMPLETED
   check: (R1.2) Kỳ chưa có danh mục → run = SKIPPED
-  check: TC11, TC12 pass
+  check: (R6.1) Chạy lại trong cùng kỳ → không tạo run mới, không có trade_tx mới
 T8 | P3 | Báo lần chạy thất bại qua Kafka (PUBLISH rebalance.failed) | T7 | R4 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceAlerts.java
   step: Gửi sau khi run đã lưu FAILED, key = accountId
   check: (R4.1) Run FAILED → phát đúng 1 message kèm run_id và lệnh đã khớp (Kafka Testcontainers)
-T9 | P3 | API tạo lần chạy rebalance (POST /api/rebalance/runs) | T7, T8 | R1, R2, R3, R4, R5, R6 | todo
+T9 | P3 | API tạo lần chạy rebalance (POST /api/rebalance/runs) | T7, T8 | R1, R6 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java#create
   step: Theo luồng tao-run; trùng kỳ trả 200 run cũ (D3)
-  check: TC1–TC7 pass
+  check: Request hợp lệ → 202, có run PENDING trong DB với đúng accountId, period
+  check: (R6.1) Kỳ đã COMPLETED → 200 trả runId cũ, không tạo run mới
+  check: Kỳ đang RUNNING → 409 RUN_IN_PROGRESS
+  check: Thiếu period hoặc sai dạng → 400 INVALID_PERIOD, không tạo run
 T10 | P3 | API xem danh sách lần chạy (GET /api/rebalance/runs) | T1 | R5 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java#list
-  check: TC8 pass
+  check: 3 run trong DB, limit=2 → trả 2 run mới nhất trước, nextCursor khác null
 T11 | P3 | API xem chi tiết một lần chạy (GET /api/rebalance/runs/{id}) | T1 | R5 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java#get
-  check: TC9, TC10 pass
+  check: Run có trong DB → trả đúng orders và holdings đã lưu
+  check: Run của account khác → 403 FORBIDDEN
 
 [verify]
 - Code đúng chuẩn format của repo (Spotless)
-- Toàn bộ unit, integration và e2e test pass (Postgres, Kafka bằng Testcontainers; broker sandbox)
+- Toàn bộ unit test và integration test pass
+- Mọi test case trong [tests] pass
 - Chạy thử một kỳ với broker sandbox: holding khớp tỷ trọng, lệch dưới 1 lô
 
 [log]
