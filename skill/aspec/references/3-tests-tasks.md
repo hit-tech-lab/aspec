@@ -7,13 +7,13 @@ Mỗi tiêu chí `ac:` phải được kiểm ở đúng một tầng phù hợp
 |---|---|---|
 | chỉ logic (tính toán, kiểm tra dữ liệu, làm tròn) | unit test | `check: (R3.2) …` của task logic |
 | DB, hàng đợi, API ngoài (ràng buộc DB, broker lỗi, ghi rồi đọc) | integration test | `check: (R5.1) …` của task chạm hệ thống đó |
-| đi qua API hoặc cả luồng (mã HTTP, trạng thái cuối, nhiều thành phần cùng chạy) | test e2e | test case trong [tests] |
+| đi qua một điểm vào (API, message, job) tới kết quả cuối: mã HTTP, trạng thái, dữ liệu, message phát ra | test e2e | test case trong [tests] |
 
 Một tiêu chí có thể được kiểm ở cả hai tầng (unit cho logic, e2e cho kết quả cuối) nhưng không bắt buộc. Lint chỉ yêu cầu mỗi tiêu chí `must` có ít nhất một chỗ kiểm.
 
 ## [tests] — test case e2e
 Bắt buộc khi spec có [api] hoặc [flow]; không có thì bỏ mục này, các tiêu chí kiểm bằng `check:`.
-Viết **sau thiết kế**: cần [api] và [flow] để biết đầu vào và kết quả cụ thể.
+Viết **sau thiết kế**: cần [api] và [flow] để biết đầu vào và kết quả cụ thể. **Xếp theo điểm vào**: test case của cùng một điểm vào đứng liền nhau, theo thứ tự các dòng trong [api].
 ```
 [tests]
 // id | kiểm tiêu chí (R1.1, R2…) | đầu vào | kết quả mong đợi
@@ -22,8 +22,8 @@ TC2 | R4.1, R5.1, K1 | 4 lệnh; broker sandbox lỗi ở lệnh 3; POST /api/re
 TC3 | R6 | Kỳ 2026-11 đã COMPLETED; POST /api/rebalance/runs cùng kỳ | Trả run cũ; số trade_tx không đổi
 ```
 - Cột 2: tiêu chí test case kiểm. `R6.1` là một tiêu chí; `R6` là mọi tiêu chí của R6; `K1` là rủi ro mà test case chứng minh đã được giảm.
-- Đầu vào: dữ liệu có sẵn + lời gọi cụ thể, ghi đúng `METHOD /path` như trong [api] (lint dựa vào đó để biết API nào đã có test). Kết quả: thứ quan sát được (mã HTTP, phản hồi, dữ liệu trong DB, sự kiện). Không viết "đúng", "thành công" chung chung.
-- Rà lần lượt: mỗi endpoint trong [api] có ít nhất một test case thành công và một test case cho lỗi quan trọng (mã lỗi trong `err:`); mỗi luồng trong [flow] có ít nhất một test case đi hết luồng; mỗi rủi ro `high` có test case hoặc check ghi mã của nó.
+- Đầu vào: dữ liệu có sẵn + lời gọi cụ thể, ghi đúng điểm vào như trong [api]: `POST /api/x {…}`, `CONSUME topic {…}`, `JOB tên chạy`. Điểm vào ghi đầu tiên là điểm vào của test case. Message phát ra ghi ở cột kết quả: `phát PUBLISH topic {…}`. Kết quả: thứ quan sát được (mã HTTP, phản hồi, dữ liệu trong DB, sự kiện). Không viết "đúng", "thành công" chung chung.
+- Rà lần lượt: mỗi điểm vào trong [api] có ít nhất một test case thành công và một test case cho lỗi quan trọng (mã lỗi trong `err:`); mỗi luồng trong [flow] có ít nhất một test case đi hết luồng; mỗi rủi ro `high` có test case hoặc check ghi mã của nó.
 - **Sửa API hoặc luồng đang có**: thêm test case cho hành vi thay đổi và cho hành vi cũ phải giữ nguyên (chống hồi quy).
 - Ưu tiên tiêu chí `must`, trường hợp biên, và cách giảm của rủi ro `high`.
 
@@ -49,13 +49,17 @@ Quy tắc chia:
 2. Tự kiểm chứng được bằng check của chính nó, không chờ task sau.
 3. Thứ tự theo phụ thuộc thật: dữ liệu → logic → tích hợp → API → giao diện. Task độc lập để song song.
 4. Tách logic thuần khỏi I/O: task logic có unit test, task I/O có integration test.
+   Điểm vào mỏng (vd. API chỉ đọc) có thể gộp cả logic vào task của điểm vào; điểm vào kích hoạt nhiều bước xử lý thì các bước là task riêng, task điểm vào làm sau cùng.
 5. Không có task mơ hồ ("Refactor", "Hoàn thiện", "Viết test" chung chung). Test đơn vị và tích hợp đi kèm từng task.
-6. **Task e2e**: khi có [tests], thêm một task sau các task dựng API/luồng:
+6. **Mỗi điểm vào một task**, title ghi điểm vào trong ngoặc; check là các test case của điểm vào đó:
    ```
-   T10 | P3 | Thực hiện test e2e theo [tests] | T8, T9 | R1, R4, R5, R6 | todo
-     check: Mọi test case trong [tests] pass
+   T9 | P3 | API tạo lần chạy rebalance (POST /api/rebalance/runs) | T7, T8 | R1, R6 | todo
+     check: TC1–TC7 pass
+   T7 | P3 | Chạy rebalance theo lịch hằng tháng (JOB rebalance-monthly) | T6 | R1, R6 | todo
+     check: (R1.2) Kỳ chưa có danh mục → run = SKIPPED
+     check: TC11, TC12 pass
    ```
-   Nhiều nhóm test case làm ở nhiều phiên thì tách nhiều task e2e, mỗi task ghi test case nó chạy: `check: TC1–TC3 pass`.
+   Không tạo task e2e chung cho cả spec. Một điểm vào quá nhiều test case cho một phiên thì tách task theo nhóm test case.
 
 ## [verify]
 Tiêu chí hoàn thành chung, kiểm một lần trước khi đóng. Viết bằng lời, không viết câu lệnh.

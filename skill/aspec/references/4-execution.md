@@ -7,7 +7,7 @@
 ## Vòng cho từng task
 1. `aspec ctx <file> [T]` — task kế tiếp kèm yêu cầu, API, dữ liệu, quyết định, rủi ro và test case liên quan.
 2. `aspec set <file> <T> doing`.
-3. **Viết test trước** cho từng `check:` — unit test nếu task chỉ có logic, integration test nếu task chạm DB/hệ thống ngoài. Task e2e: mỗi test case trong [tests] một test, đúng đầu vào và kết quả đã ghi.
+3. **Viết test trước** cho từng `check:` — unit test nếu task chỉ có logic, integration test nếu task chạm DB/hệ thống ngoài. Check là test case (`TC…`): mỗi test case một test e2e, gọi đúng điểm vào với đúng đầu vào, so với kết quả đã ghi.
 4. Viết code tới khi các test đó pass. Chỉ làm trong phạm vi task.
 5. Kiểm chứng **từng** `check:`. Thiếu một cái là chưa xong.
 6. `aspec done <file> <T> <đã kiểm chứng gì>` — lệnh này in luôn task kế tiếp.

@@ -29,9 +29,9 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 1. Mỗi yêu cầu (từ cấp M) có ít nhất một `ac: WHEN … THEN …`. Tiêu chí được đánh số theo thứ tự: `ac` thứ 2 của R3 là **R3.2**.
 2. Mỗi task có ít nhất một `check:`. Check kiểm một tiêu chí thì ghi số tiêu chí ở đầu: `check: (R3.2) Chênh lệch dưới 1 lô → không đặt lệnh`.
 3. Mỗi tiêu chí `must` phải được kiểm ở đâu đó: bởi một test case trong [tests] hoặc một `check:` ghi số của nó (`should` thiếu thì cảnh báo).
-4. Spec có [api] hoặc [flow] thì phải có [tests], và có một task chạy chúng: `Thực hiện test e2e theo [tests]`.
-5. Mỗi API ghi dữ liệu (POST, PUT, PATCH, DELETE) có trong một [flow]: bước đầu ghi đúng endpoint, vd. `Client>RebalanceController: POST /api/rebalance/runs`.
-6. Mỗi API trong [api] được ít nhất một test case gọi: cột đầu vào ghi đúng `METHOD /path`.
+4. Spec có [api] hoặc [flow] thì phải có [tests]. Mỗi test case phải có một task ghi mã của nó trong `check:` (vd. `check: TC1–TC7 pass`).
+5. Mỗi điểm vào có ghi dữ liệu (POST, PUT, PATCH, DELETE, CONSUME, JOB) có trong một [flow]: một bước ghi đúng điểm vào, vd. `Client>RebalanceController: POST /api/rebalance/runs`.
+6. Mỗi điểm vào trong [api] được ít nhất một test case gọi (cột đầu vào ghi đúng `METHOD /path`, `CONSUME topic` hoặc `JOB tên`); mỗi `PUBLISH topic` được kiểm ở cột kết quả của một test case.
 7. Mỗi rủi ro `high` được kiểm: ghi mã rủi ro (K1) vào cột tiêu chí của test case hoặc vào `check: (K1) …`.
 8. Mỗi yêu cầu `must` có task thực hiện; phụ thuộc giữa task không có vòng; ID nhắc tới phải tồn tại.
 9. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
@@ -39,7 +39,7 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 ## Test — task nào viết test gì
 - **Unit test**: task chỉ có logic (tính toán, kiểm tra, chuyển đổi), không chạm DB hay hệ thống ngoài. Mỗi `check:` là một unit test.
 - **Integration test**: task chạm DB, hàng đợi, API ngoài. Mỗi `check:` là một integration test chạy với thành phần thật hoặc bản sandbox của nó.
-- **Test e2e**: các test case trong [tests], gọi hệ thống như client thật (qua API hoặc chạy cả luồng). Viết sau thiết kế, từ các `ac:`. Chạy trong task e2e riêng, sau các task dựng xong API/luồng.
+- **Test e2e**: các test case trong [tests], gọi hệ thống từ một điểm vào như bên ngoài gọi thật. Viết sau thiết kế, từ các `ac:`, xếp theo điểm vào. Task làm điểm vào nào thì chạy test case của điểm vào đó.
 Viết test trước khi code; task chỉ `done` khi mọi `check:` đã có test pass.
 
 ## Nguyên tắc

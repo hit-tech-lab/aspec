@@ -151,6 +151,7 @@ th{font-weight:500;color:var(--mut);font-size:12.5px}
 .acv .tcl{color:var(--accent,#4f46e5)}.acv .miss{color:var(--bad);border-color:transparent;background:none;padding:1px 0;cursor:default}
 a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none}
 .tcs td:first-child{white-space:nowrap}
+.tcg{margin-bottom:22px}.tch{display:flex;align-items:center;gap:4px;margin:0 0 10px;flex-wrap:wrap}.tch .acv button{display:inline-flex!important;align-items:center;gap:4px}.tch .acv button svg{width:12px;height:12px}
 .acov{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}.acov .acv{margin:0}.acv .fl{color:var(--ink)}.tcs .acv{margin:0}
 .cov{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .dots{display:flex;gap:4px;flex-wrap:wrap}
@@ -162,7 +163,7 @@ a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;backg
 .key{font:600 10px "Geist Mono",monospace;padding:1px 5px;border-radius:4px;margin-left:6px}
 .k-pk{background:var(--acc);color:#fff}.k-fk{background:var(--info-s);color:var(--info)}.k-uq{background:var(--card2);color:var(--mut);border:1px solid var(--line)}
 .meth{font:700 11px "Geist Mono",monospace;padding:3px 8px;border-radius:6px;margin-right:8px}
-.m-GET{background:var(--done-s);color:var(--done)}.m-POST{background:var(--info-s);color:var(--info)}.m-PUT,.m-PATCH{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.m-DELETE{background:var(--bad-s);color:var(--bad)}
+.m-GET{background:var(--done-s);color:var(--done)}.m-POST{background:var(--info-s);color:var(--info)}.m-PUT,.m-PATCH{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.m-DELETE{background:var(--bad-s);color:var(--bad)}.m-CONSUME,.m-PUBLISH{background:light-dark(#f3e8ff,#3b2a52);color:light-dark(#7e22ce,#d8b4fe)}.m-JOB{background:var(--card2);color:var(--ink);border:1px solid var(--line2)}
 .api{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
 .api:last-child{border-bottom:0}.api .path{font-family:"Geist Mono",monospace;font-size:13.5px;overflow-wrap:anywhere}
 @media(max-width:700px){.api{grid-template-columns:1fr}}
@@ -485,13 +486,17 @@ function render() {
   if (data.length) sec('thiet-ke', 'Dữ liệu', '', `<div class="grid">${data.map((d) => `<div class="card ent"><h3>${ic('box')}${esc(d.entity)}</h3><table><tbody>${d.fields.split(/,(?![^(]*\))/).map((f) => {
     const p = f.trim().split(/\s+/), flags = p.slice(1), keys = flags.filter((x) => /^(pk|fk|uniq|unique)$/i.test(x)), rest = flags.filter((x) => !/^(pk|fk|uniq|unique)$/i.test(x));
     return `<tr><td>${esc(p[0])}${keys.map((k) => `<span class="key k-${k.toLowerCase().startsWith('u') ? 'uq' : k.toLowerCase()}">${esc(k.toUpperCase().replace('UNIQUE', 'UQ').replace('UNIQ', 'UQ'))}</span>`).join('')}</td><td class="mut">${esc(rest.join(' '))}</td></tr>`; }).join('')}</tbody></table></div>`).join('')}</div>`);
-  if (api.length) sec('thiet-ke', 'Giao diện / API', '', `<div class="apis">${api.map(apiCard).join('')}</div>`);
+  if (api.length) sec('thiet-ke', 'Giao diện', 'Điểm vào và đầu ra: API HTTP, message queue (CONSUME/PUBLISH), job theo lịch (JOB)', `<div class="apis">${api.map(apiCard).join('')}</div>`);
   if (flows.length) sec('thiet-ke', 'Luồng xử lý', '', flows.map((f, i) => `<div style="margin-bottom:14px">${viewer('flow' + i, 'seq', { name: f.name, steps: f.steps })}</div>`).join(''));
   if (dec.length) sec('thiet-ke', 'Quyết định thiết kế', '', `<div class="grid">${dec.map((d) => `<div class="card adr" id="x-${esc(d.id)}"><div class="hd"><span class="id">${esc(d.id)}</span></div>
     <div class="ch">${ic('check')}<span>${fmt(d.choice)}</span></div><div class="sm" style="margin:8px 0 0 28px">${fmt(d.why)}</div>${d.alt ? `<div class="rej">${ic('x')}<span>Đã loại: <s>${fmt(d.alt)}</s></span></div>` : ''}</div>`).join('')}</div>`);
-  // Test cases
-  if (tcs.length) { const run = tasks.filter(A.isTestRunner);
-    sec('kiem-thu', 'Test case', run.length ? `Chạy bởi ${run.map((t) => t.id).join(', ')}` : '', `${run.length ? `<div class="lnk" style="margin-bottom:12px">${run.map((t) => `<button class="lk" data-open="${esc(t.id)}">${sic(t.st)}<span class="id">${esc(t.id)}</span><span class="t">${esc(t.title)}</span></button>`).join('')}</div>` : ''}<div class="tbl tcs"><table><thead><tr><th>ID</th><th>Kiểm tiêu chí</th><th>Đầu vào</th><th>Kết quả mong đợi</th></tr></thead><tbody>${tcs.map((c) => `<tr id="x-${esc(c.id)}"><td><span class="id">${esc(c.id)}</span></td><td><div class="acv">${A.list(c.covers).map((r) => `<a href="#x-${esc(r.split('.')[0])}">${esc(r)}</a>`).join('')}</div></td><td>${fmt(c.input)}</td><td>${fmt(c.expect)}</td></tr>`).join('')}</tbody></table></div>`); }
+  // Test cases, grouped by the entry point they call
+  if (tcs.length) { const tr = A.testRunners(doc), groups = [];
+    tcs.forEach((c) => { const e = A.testEntry(doc, c); let g = groups.find((x) => x.e === e); if (!g) groups.push(g = { e, items: [] }); g.items.push(c); });
+    const head = (e) => { if (!e) return '<span class="mut">Không gắn điểm vào nào</span>'; const m = e.sig.match(/^(\w+)\s+(.*)$/); return `<span class="meth m-${esc(m[1].toUpperCase())}">${esc(m[1].toUpperCase())}</span><span class="mono">${esc(m[2])}</span><span class="mut sm" style="margin-left:10px">${fmt(e.io || '')}</span>`; };
+    sec('kiem-thu', 'Test case', 'Xếp theo điểm vào; mỗi nhóm do task làm điểm vào đó chạy', groups.map((g) => { const run = [...new Set(g.items.flatMap((c) => tr[c.id]))];
+      return `<div class="tcg"><div class="tch">${head(g.e)}<span class="acv" style="margin:0 0 0 auto">${run.length ? run.map((t) => `<button data-open="${esc(t)}">${sic((tasks.find((x) => x.id === t) || {}).st)}${esc(t)}</button>`).join('') : '<span class="miss">⚠ chưa có task chạy</span>'}</span></div>
+      <div class="tbl tcs"><table><thead><tr><th>ID</th><th>Kiểm tiêu chí</th><th>Đầu vào</th><th>Kết quả mong đợi</th></tr></thead><tbody>${g.items.map((c) => `<tr id="x-${esc(c.id)}"><td><span class="id">${esc(c.id)}</span></td><td><div class="acv">${A.list(c.covers).map((r) => `<a href="#x-${esc(r.split('.')[0])}">${esc(r)}</a>`).join('')}</div></td><td>${fmt(c.input)}</td><td>${fmt(c.expect)}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('')); }
   // Work
   let pl = '';
   if (phases.length) pl += `<div class="phases">${phases.map((p) => { const pt = tasks.filter((t) => t.phase === p.id), d = pt.filter((t) => t.st === 'done').length;
@@ -541,16 +546,17 @@ function render() {
 
 function covRow(a) {
   const c = A.apiCover(doc).find((x) => x.api === a); if (!c || !mmSig(a.sig)) return '';
-  const miss = (t) => `<span class="miss">⚠ ${t}</span>`;
-  return `<div class="acov"><span class="lbl2">Luồng</span><div class="acv">${c.flows.length ? c.flows.map((f) => `<a href="#thiet-ke" class="fl">${esc(f)}</a>`).join('') : c.write ? miss('chưa có trong luồng nào') : '<span class="mut sm">không bắt buộc với GET</span>'}</div>
-    <span class="lbl2">Test case</span><div class="acv">${c.tests.length ? c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}">${esc(t)}</a>`).join('') : miss('chưa có test case gọi API này')}</div></div>`;
+  const miss = (t) => `<span class="miss">⚠ ${t}</span>`, out = /^PUBLISH\s/i.test(a.sig);
+  return `<div class="acov"><span class="lbl2">Luồng</span><div class="acv">${c.flows.length ? c.flows.map((f) => `<a href="#thiet-ke" class="fl">${esc(f)}</a>`).join('') : c.write ? miss('chưa có trong luồng nào') : '<span class="mut sm">không bắt buộc</span>'}</div>
+    <span class="lbl2">Test case</span><div class="acv">${c.tests.length ? c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}">${esc(t)}</a>`).join('') : miss(out ? 'chưa có test case kiểm message này' : 'chưa có test case gọi điểm vào này')}</div>
+    ${out ? '' : `<span class="lbl2">Task</span><div class="acv">${c.tasks.length ? c.tasks.map((t) => `<button data-open="${esc(t)}">${esc(t)}</button>`).join('') : c.tests.length ? miss('chưa có task chạy các test case này') : '<span class="mut sm">–</span>'}</div>`}</div>`;
 }
-const mmSig = (s) => /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(s);
+const mmSig = (s) => A.ENTRY.test(s);
 function apiCard(a) {
-  const mm = a.sig.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.*)$/i), g = (k) => a.sub.filter((x) => x.k === k);
+  const mm = a.sig.match(/^(GET|POST|PUT|PATCH|DELETE|CONSUME|PUBLISH|JOB)\s+(.*)$/i), g = (k) => a.sub.filter((x) => x.k === k);
   const req = g('<'), res = g('>'), errs = g('!').flatMap((x) => x.text.split(/\s*[·,;]\s*/)).filter(Boolean), notes = g('-'), refs = g('@');
-  const LOC = ['path', 'query', 'header', 'cookie', 'body'], LOC_VI = { path: 'Path', query: 'Query', header: 'Header', cookie: 'Cookie', body: 'Body', '?': 'Chưa rõ vị trí' };
-  const parseF = (t) => { const m = t.match(/^(?:(path|query|header|cookie|body)\s+)?([\w.\[\]{}-]+)\s*:\s*(.*)$/i); return m ? { loc: (m[1] || '?').toLowerCase(), n: m[2], d: m[3] } : { loc: '?', n: '', d: t }; };
+  const LOC = ['path', 'query', 'header', 'cookie', 'body', 'key', 'payload', 'config', 'param'], LOC_VI = { path: 'Path', query: 'Query', header: 'Header', cookie: 'Cookie', body: 'Body', key: 'Key', payload: 'Payload', config: 'Cấu hình', param: 'Tham số', '?': 'Chưa rõ vị trí' };
+  const parseF = (t) => { const k = t.match(/^(key|payload)\s+(.*)$/i); if (k) return { loc: k[1].toLowerCase(), n: '', d: k[2] }; const m = t.match(/^(?:(path|query|header|cookie|body|config|param)\s+)?([\w.\[\]{}-]+)\s*:\s*(.*)$/i); return m ? { loc: (m[1] || '?').toLowerCase(), n: m[2], d: m[3] } : { loc: '?', n: '', d: t }; };
   const fields = req.map((x) => parseF(x.text)), locs = LOC.concat('?').filter((l) => fields.some((f) => f.loc === l));
   const reqHtml = locs.map((l) => `<div class="loc"><span class="lt${l === '?' ? ' warnl' : ''}">${LOC_VI[l]}</span><ul class="flist">${fields.filter((f) => f.loc === l).map((f) => `<li>${f.n ? `<code class="fn">${esc(f.n)}</code>` : ''}<span>${fmt(f.d)}</span></li>`).join('')}</ul></div>`).join('');
   const resp = (t) => { const m = t.match(/^(\d{3})\s+(.*)$/); return m ? `<li><span class="code c${m[1][0]}">${m[1]}</span><span class="body">${fmt(m[2])}</span></li>` : `<li><span class="body">${fmt(t)}</span></li>`; };
@@ -1089,7 +1095,7 @@ $('#stdBody').innerHTML = `<h3>Quy trình chung (mọi công cụ, mọi agent)<
   <ol class="steps"><li><b>Phân cấp</b> — trả lời 5 câu hỏi → S, M, L hoặc XL.</li><li><b>Làm rõ</b> — agent hỏi lại chỗ mơ hồ, ghi vào [questions].</li>
   <li><b>Yêu cầu</b> — [goal] [scope] [reqs]: viết CÁI GÌ, mỗi yêu cầu có tiêu chí WHEN … THEN ….</li><li><b>Thiết kế</b> — [design] [components] [data] [api] [flow] [decisions]: viết LÀM SAO.</li>
   <li><b>Test case</b> — [tests]: viết sau thiết kế, từ các tiêu chí <code>ac:</code>; bắt buộc khi spec có [api] hoặc [flow].</li>
-  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có <code>check:</code> ghi tiêu chí nó kiểm, vd. <code>(R3.2)</code>; thêm 1 task chạy test e2e theo [tests].</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
+  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có <code>check:</code> ghi tiêu chí nó kiểm, vd. <code>(R3.2)</code>; mỗi điểm vào một task, check là các test case của nó, vd. <code>TC1–TC7 pass</code>.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
   <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>check:</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
   <h3 class="sub">Mục bắt buộc theo cấp</h3>
   <div class="tbl"><table><thead><tr><th>Cấp</th><th>Thêm mục</th><th>Cổng duyệt</th></tr></thead><tbody>${A.LEVELS.map((l) => `<tr><td><b>${LV_VI[l]}</b></td><td>${A.REQUIRED[l].map((x) => esc(SEC_VI[x] || x)).join('<br>')}</td><td>${GATE[l]}</td></tr>`).join('')}</tbody></table></div>
@@ -1105,7 +1111,7 @@ ID | cột | cột               // một dòng bảng; ô trống = -
   step: …                    // dòng con của task: bước làm
   file: src/File.java#ham    // dòng con của task: file (và hàm) sẽ sửa
 ten: A>B: msg ; B>C: msg     // flow
-POST /api/x | mô tả | R1     // [api], dòng con:
+POST /api/x | mô tả | R1     // [api] điểm vào; cũng có: CONSUME topic · PUBLISH topic · JOB tên
   req: body field: kiểu      //   vào: path | query | header | body
   res: 200 {id: uuid}        //   phản hồi
   err: 400 INVALID · 404 X   //   lỗi

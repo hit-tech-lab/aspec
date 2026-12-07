@@ -31,8 +31,16 @@ C4 | OrderPlanner | So danh mục cũ/mới, sinh lệnh (hàm thuần, không I
 ```
 Mỗi thành phần một trách nhiệm. Phụ thuộc một chiều, không vòng. Tách logic tính toán khỏi I/O — phần logic có unit test riêng, phần I/O có integration test riêng. Thành phần có sẵn ghi "(có sẵn)".
 
-## [api]
-Hợp đồng đầy đủ trước khi chia task; test case e2e dựa trên nó.
+## [api] — điểm vào và đầu ra
+Mọi chỗ bên ngoài kích hoạt hệ thống hoặc nhận kết quả từ nó. Hợp đồng đầy đủ trước khi chia task; test case và task đều xếp theo các dòng này.
+| Loại | Dòng | `req:` vị trí |
+|---|---|---|
+| API HTTP | `POST /api/rebalance/runs` | path · query · header · body |
+| Nhận message | `CONSUME rebalance.requested` | key · header · payload |
+| Phát message | `PUBLISH rebalance.failed` | key · header · payload |
+| Job theo lịch | `JOB rebalance-monthly` | config |
+Với CONSUME và JOB: `res:` là kết quả xử lý, `err:` là cách xử lý lỗi (thử lại, DLQ, trạng thái lỗi). PUBLISH không cần `err:`.
+
 ```
 POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
   req: body period: string "YYYY-MM", bắt buộc

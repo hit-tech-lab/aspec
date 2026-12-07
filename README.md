@@ -1,6 +1,6 @@
 # ASPEC — Spec cho team và AI
 
-ASPEC biến một yêu cầu thành spec có cấu trúc (mục tiêu, phạm vi, yêu cầu, thiết kế, hợp đồng API, test case, kế hoạch task), để agent làm theo từng task và người duyệt theo dõi được tiến độ. `aspec lint` bắt buộc mỗi tiêu chí chấp nhận phải được kiểm bởi một test case hoặc một `check:` của task.
+ASPEC biến một yêu cầu thành spec có cấu trúc (mục tiêu, phạm vi, yêu cầu, thiết kế, điểm vào — API, message, job —, test case, kế hoạch task), để agent làm theo từng task và người duyệt theo dõi được tiến độ. `aspec lint` bắt buộc mỗi tiêu chí chấp nhận, mỗi điểm vào và mỗi rủi ro cao đều có test.
 
 - **Agent** đọc và sửa file `.aspec` qua skill `aspec` và CLI.
 - **Người** đọc, duyệt và theo dõi spec bằng `aspec.html`.

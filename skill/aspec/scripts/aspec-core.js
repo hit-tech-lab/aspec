@@ -30,14 +30,14 @@
     nfr: '// id | loại (perf/sec/a11y/ops/data) | yêu cầu đo được',
     components: '// id | tên | vai trò | gọi tới (id các thành phần nó phụ thuộc)',
     data: '// bảng | cột kiểu cờ (pk/fk/uniq/null), …',
-    api: '// METHOD /path | mô tả | yêu cầu — dòng con: req: path/query/header/body tên: kiểu · res: mã {phản hồi} · err: mã TÊN_LỖI · note: ghi chú · file: OpenAPI',
+    api: '// điểm vào: METHOD /path · CONSUME topic · PUBLISH topic · JOB tên | mô tả | yêu cầu — dòng con: req: vị trí tên: kiểu · res: kết quả · err: lỗi · note: ghi chú · file: OpenAPI/AsyncAPI',
     flow: '// tên luồng: A>B: thông điệp ; B>C: …',
     decisions: '// id | lựa chọn | lý do | phương án đã loại',
     risks: '// id | mức (high/med/low) | rủi ro | cách giảm',
     questions: '// id | open/closed | câu hỏi | ai trả lời',
     phases: '// id | tên | mục tiêu',
     tasks: '// id | giai đoạn | việc cần làm | cần xong trước | đáp ứng yêu cầu | trạng thái (todo/doing/done/blocked) — dòng con: check: tiêu chí kiểm chứng · step: bước làm · file: đường dẫn#hàm',
-    tests: '// id | kiểm tiêu chí (R1.1, R2, K1…) | đầu vào (dữ liệu có sẵn + lời gọi METHOD /path) | kết quả mong đợi',
+    tests: '// id | kiểm tiêu chí (R1.1, R2, K1…) | đầu vào (dữ liệu có sẵn + điểm vào được gọi) | kết quả mong đợi',
     log: '// ngày | task | trạng thái | ghi chú',
     glossary: '// thuật ngữ | nghĩa'
   };
@@ -191,11 +191,13 @@
       if (!t.input || t.input === '-') add('err', t.id + ': thiếu đầu vào', t.line);
       if (!t.expect || t.expect === '-') add('err', t.id + ': thiếu kết quả mong đợi', t.line);
     });
-    var needTests = rows(doc, 'api').some(function (a) { return /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig); }) || rows(doc, 'flow').length > 0;
-    if (needTests && !tests.length) add('err', 'Spec có [api] hoặc [flow] nên cần mục [tests] với ít nhất 1 test case chạy qua API/cả luồng', (doc.sec.api || doc.sec.flow).line);
-    if (tests.length && tasks.length && !tasks.some(isTestRunner)) add('warn', 'Chưa có task chạy các test case trong [tests] — thêm task "Thực hiện test e2e theo [tests]"', doc.sec.tests.line);
+    var needTests = rows(doc, 'api').some(function (a) { return ENTRY.test(a.sig); }) || rows(doc, 'flow').length > 0;
+    if (needTests && !tests.length) add('err', 'Spec có [api] hoặc [flow] nên cần mục [tests] với test case cho từng điểm vào', (doc.sec.api || doc.sec.flow).line);
+    if (tasks.length) { var trun = testRunners(doc);
+      tests.forEach(function (c) { if (!trun[c.id].length) { var e = testEntry(doc, c);
+        add('err', c.id + ': chưa có task nào chạy test case này — ghi ' + c.id + ' vào check: của task làm ' + (e ? e.sig : 'điểm vào mà nó gọi'), c.line); } }); }
     tasks.forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (!refOk(r)) add('warn', t.id + ': check trỏ tới tiêu chí ' + r + ' không tồn tại', x.line); }); });
-      ((t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')).match(/\bTC\d+\b/g) || []).forEach(function (c) { if (ids[c] !== 'tests') add('warn', t.id + ': test case ' + c + ' không tồn tại', t.line); }); });
+      tcIds(checkText(t)).forEach(function (c) { if (ids[c] !== 'tests') add('warn', t.id + ': test case ' + c + ' không tồn tại', t.line); }); });
     if (tasks.length) {
       var cov = coverage(doc);
       acs.forEach(function (a) { if (a.req.pri === 'could') return; var c = cov[a.id];
@@ -203,18 +205,20 @@
     }
     // Every write endpoint is drawn in a flow; every endpoint is called by a test case; every high risk is tested.
     apiCover(doc).forEach(function (c) { if (!apiRe(c.api.sig)) return;
-      if (c.write && !c.flows.length) add('err', c.api.sig + ': API ghi dữ liệu phải có trong một [flow] — thêm luồng bắt đầu bằng "Client>…: ' + c.api.sig + '"', c.api.line);
-      if (!c.tests.length) add('err', c.api.sig + ': chưa có test case nào gọi API này — thêm test case trong [tests] có "' + c.api.sig + '" ở cột đầu vào', c.api.line); });
+      if (c.write && !c.flows.length) add('err', c.api.sig + ': điểm vào có ghi dữ liệu phải có trong một [flow] — thêm luồng có bước "…: ' + c.api.sig + '"', c.api.line);
+      if (!c.tests.length) add('err', c.api.sig + (isOut(c.api.sig) ? ': chưa có test case nào kiểm message này — ghi "' + c.api.sig + '" vào cột kết quả mong đợi của test case' : ': chưa có test case nào gọi điểm vào này — thêm test case có "' + c.api.sig + '" ở cột đầu vào'), c.api.line); });
     var rc = riskCover(doc);
     rows(doc, 'risks').forEach(function (r) { if (r.lvl === 'high' && !rc[r.id].tests.length && !rc[r.id].checks.length) add('err', r.id + ' (rủi ro high) chưa được kiểm — ghi ' + r.id + ' vào cột tiêu chí của một test case hoặc vào check: (' + r.id + ') của task', r.line); });
     var cmap = {}; rows(doc, 'components').forEach(function (c) { cmap[c.id] = 1; });
     rows(doc, 'components').forEach(function (c) { list(c.deps).forEach(function (d) { if (!cmap[d]) add('warn', c.id + ': phụ thuộc ' + d + ' không tồn tại', c.line); }); });
     rows(doc, 'api').forEach(function (a) {
-      if (lvlIdx < 2 || !/^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig)) return;
-      var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); };
-      if (!k('@') && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
-      if (!k('@') && /^(POST|PUT|PATCH)\s/i.test(a.sig) && !k('<')) add('warn', 'API ' + a.sig + ': nên mô tả dữ liệu gửi lên (req: body tên: kiểu)', a.line);
-      a.sub.forEach(function (x) { if (x.k === '<' && !/^(path|query|header|body|cookie)\s/i.test(x.text)) add('warn', 'API ' + a.sig + ': ghi rõ vị trí trường "' + x.text.split(':')[0] + '" — path | query | header | body', x.line); });
+      if (lvlIdx < 2 || !ENTRY.test(a.sig)) return;
+      var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); }, http = /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig), msg = /^(CONSUME|PUBLISH)\s/i.test(a.sig);
+      if (!k('@') && http && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
+      if (!k('@') && !http && !/^PUBLISH/i.test(a.sig) && (!k('>') || !k('!'))) add('err', a.sig + ': cần kết quả (res: …) và cách xử lý lỗi (err: thử lại, DLQ, trạng thái lỗi…)', a.line);
+      if (!k('@') && (/^(POST|PUT|PATCH)\s/i.test(a.sig) || msg) && !k('<')) add('warn', a.sig + ': nên mô tả dữ liệu vào (req: ' + (msg ? 'payload' : 'body') + ' tên: kiểu)', a.line);
+      a.sub.forEach(function (x) { if (x.k !== '<') return; var ok = http ? /^(path|query|header|body|cookie)\s/i : msg ? /^(key|header|payload)\s/i : /^(param|config)\s|^/i;
+        if (!ok.test(x.text)) add('warn', a.sig + ': ghi rõ vị trí trường "' + x.text.split(':')[0] + '" — ' + (http ? 'path | query | header | body' : 'key | header | payload'), x.line); });
     });
     if (doc.legacy) add('warn', 'Còn dùng ký hiệu cũ (> - @ < ! + -) — chạy: aspec fmt <file> để đổi sang từ khóa', null);
     Object.keys(HEADERS).forEach(function (n) { var x = doc.sec[n]; if (x && x.rows.length && !x.header) add('warn', '[' + n + '] thiếu hàng tiêu đề — chạy: aspec fmt <file>', x.line); });
@@ -263,18 +267,42 @@
   }
   function refs(s) { return (String(s || '').match(/\b[RNK]\d+(?:\.\d+)?\b/g) || []); }
   // Endpoints: "POST /api/x/{id}" matches "POST /api/x/123" but not "POST /api/x/{id}/y".
+  // Entry points in [api]: HTTP "METHOD /path", "CONSUME topic", "PUBLISH topic", "JOB name".
+  var ENTRY = /^(GET|POST|PUT|PATCH|DELETE|CONSUME|PUBLISH|JOB)\s+(\S+)/i;
   function apiRe(sig) {
-    var m = String(sig).match(/^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)/i); if (!m) return null;
+    var m = String(sig).match(ENTRY); if (!m) return null;
+    if (!/^(GET|POST|PUT|PATCH|DELETE)$/i.test(m[1])) return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + m[2].replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '(?![\\w.-])');
     var path = m[2].split(/(\{[^}]*\})/).map(function (p) { return /^\{/.test(p) ? '(?:\\{[^}]*\\}|[^\\s/?{}]+)' : p.replace(/[.*+?^$()|[\]\\]/g, '\\$&'); }).join('');
     return new RegExp('\\b' + m[1].toUpperCase() + '\\s+' + path + '(?![\\w/{-])');
   }
-  function isWrite(sig) { return /^(POST|PUT|PATCH|DELETE)\s/i.test(sig); }
+  function isWrite(sig) { return /^(POST|PUT|PATCH|DELETE|CONSUME|JOB)\s/i.test(sig); }
+  function isOut(sig) { return /^PUBLISH\s/i.test(sig); }
+  // "TC1–TC3, TC7" → TC1 TC2 TC3 TC7
+  function tcIds(s) {
+    var out = [], m, re = /\bTC(\d+)(?:\s*[–-]\s*TC(\d+))?\b/g; s = String(s || '');
+    while ((m = re.exec(s))) { var a = +m[1], b = m[2] ? +m[2] : a; for (var i = a; i <= b && i - a < 500; i++) out.push('TC' + i); }
+    return out;
+  }
+  function checkText(t) { return t.sub.filter(function (x) { return x.k === '>'; }).map(function (x) { return x.text; }).join(' \n '); }
+  // Test case → tasks that run it (task check mentions its id).
+  function testRunners(doc) {
+    var out = {}; rows(doc, 'tests').forEach(function (c) { out[c.id] = []; });
+    rows(doc, 'tasks').forEach(function (t) { tcIds(checkText(t)).forEach(function (c) { if (out[c] && out[c].indexOf(t.id) < 0) out[c].push(t.id); }); });
+    return out;
+  }
+  // The entry point a test case exercises: the first [api] signature found in its input (PUBLISH: in input or expected).
+  function testEntry(doc, c) {
+    var best = null, at = Infinity;
+    rows(doc, 'api').forEach(function (a) { var re = apiRe(a.sig); if (!re || isOut(a.sig)) return; var m = re.exec(c.input); if (m && m.index < at) { at = m.index; best = a; } });
+    return best;
+  }
   // Which flows and test cases mention each endpoint; which test cases / checks verify each risk.
   function apiCover(doc) {
     var flows = rows(doc, 'flow'), tests = rows(doc, 'tests');
     return rows(doc, 'api').map(function (a) { var re = apiRe(a.sig);
       return { api: a, write: isWrite(a.sig), flows: re ? flows.filter(function (f) { return f.steps.some(function (x) { return re.test(x.msg); }); }).map(function (f) { return f.name; }) : [],
-        tests: re ? tests.filter(function (t) { return re.test(t.input); }).map(function (t) { return t.id; }) : [] }; });
+        tests: re ? tests.filter(function (t) { return re.test(t.input) || (isOut(a.sig) && re.test(t.expect)); }).map(function (t) { return t.id; }) : [],
+        tasks: (function () { var tr = testRunners(doc), out = []; tests.forEach(function (t) { if (re && re.test(t.input) && testEntry(doc, t) === a) (tr[t.id] || []).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); }); return out; })() }; });
   }
   function riskCover(doc) {
     var out = {};
@@ -283,7 +311,7 @@
     rows(doc, 'tasks').forEach(function (t) { t.sub.forEach(function (x) { if (x.k === '>') refs(x.text).forEach(function (r) { if (out[r] && out[r].checks.indexOf(t.id) < 0) out[r].checks.push(t.id); }); }); });
     return out;
   }
-  function isTestRunner(t) { return /e2e|test case|\[tests\]/i.test(t.title + ' ' + t.sub.map(function (x) { return x.text; }).join(' ')) || /\bTC\d+\b/.test(t.sub.map(function (x) { return x.text; }).join(' ')); }
+  function isTestRunner(t) { return tcIds(checkText(t)).length > 0; }
   // Which test cases and task checks verify each acceptance criterion. "R6" covers every criterion of R6.
   function coverage(doc) {
     var cov = {}, acs = acList(doc);
@@ -298,7 +326,7 @@
     var tasks = rows(doc, 'tasks'), t = tasks.filter(function (x) { return x.id === id; })[0];
     if (!t) return null;
     var txt = [t.title].concat(t.sub.map(function (x) { return x.text; })).join(' \n ');
-    var ids = {}; (txt.match(/\b[A-Z]{1,3}\d+\b/g) || []).concat(list(t.reqs)).forEach(function (x) { ids[x] = 1; });
+    var ids = {}; (txt.match(/\b[A-Z]{1,3}\d+\b/g) || []).concat(list(t.reqs), tcIds(checkText(t))).forEach(function (x) { ids[x] = 1; });
     var has = function (w) { return w && txt.indexOf(w) >= 0; };
     var tm = {}; tasks.forEach(function (x) { tm[x.id] = x; });
     var reqIds = list(t.reqs);
@@ -310,12 +338,13 @@
       phase: rows(doc, 'phases').filter(function (p) { return p.id === t.phase; })[0] || null,
       deps: list(t.deps).map(function (d) { return tm[d] || { id: d, st: '?', title: '' }; }),
       reqs: rows(doc, 'reqs').concat(rows(doc, 'nfr')).filter(function (r) { return ids[r.id]; }),
-      apis: rows(doc, 'api').filter(function (a) { return list(a.reqs).some(function (q) { return reqIds.indexOf(q) >= 0; }) || has(a.sig.replace(/^\w+\s+/, '')); }),
+      apis: (function () { var all = rows(doc, 'api'), named = all.filter(function (a) { var re = apiRe(a.sig); return re && re.test(txt); });
+        return named.length ? named : all.filter(function (a) { return list(a.reqs).some(function (q) { return reqIds.indexOf(q) >= 0; }) || has(a.sig.replace(/^\w+\s+/, '')); }); })(),
       comps: comps,
       data: rows(doc, 'data').filter(function (d) { return has(d.entity); }),
       decisions: rows(doc, 'decisions').filter(function (d) { return ids[d.id] || mentions(d.choice + ' ' + d.why); }),
       risks: rows(doc, 'risks').filter(function (r) { return ids[r.id]; }),
-      tests: rows(doc, 'tests').filter(function (c) { return isTestRunner(t) ? (!/\bTC\d+\b/.test(txt) || ids[c.id]) : ids[c.id]; })
+      tests: rows(doc, 'tests').filter(function (c) { return ids[c.id]; })
     };
   }
   // Display group: done > closing > doing > ready > review > draft.
@@ -401,12 +430,12 @@
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
     if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo').replace('  > Tiêu chí để biết task đã đúng', '  > (R1.1) Tiêu chí để biết task đã đúng');
-    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | Thực hiện test e2e theo [tests] | T1 | R1 | todo\n  > Mọi test case trong [tests] pass\n');
+    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | API tạo x (POST /api/x) | T1 | R1 | todo\n  > TC1 pass\n');
     return fmt(s);
   }
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover, testEntry: testEntry, testRunners: testRunners, tcIds: tcIds, ENTRY: ENTRY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);
