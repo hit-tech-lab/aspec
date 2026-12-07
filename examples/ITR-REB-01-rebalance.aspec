@@ -202,12 +202,16 @@ T9 | P3 | API tạo lần chạy rebalance (POST /api/rebalance/runs) | T7, T8 |
   check: (R6.1) Kỳ đã COMPLETED → 200 trả runId cũ, không tạo run mới
   check: Kỳ đang RUNNING → 409 RUN_IN_PROGRESS
   check: Thiếu period hoặc sai dạng → 400 INVALID_PERIOD, không tạo run
+  check: accountId không tồn tại → 404 ACCOUNT_NOT_FOUND, không tạo run
+  check: Token không có quyền portfolio:write với account → 403 FORBIDDEN, không tạo run
 T10 | P3 | API xem danh sách lần chạy (GET /api/rebalance/runs) | T1 | R5 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java#list
   check: 3 run trong DB, limit=2 → trả 2 run mới nhất trước, nextCursor khác null
+  check: limit=0 hoặc limit=101 → 400 INVALID_LIMIT
 T11 | P3 | API xem chi tiết một lần chạy (GET /api/rebalance/runs/{id}) | T1 | R5 | todo
   file: src/main/java/com/itracker/rebalance/RebalanceController.java#get
   check: Run có trong DB → trả đúng orders và holdings đã lưu
+  check: id không có trong DB → 404 RUN_NOT_FOUND
   check: Run của account khác → 403 FORBIDDEN
 
 [verify]

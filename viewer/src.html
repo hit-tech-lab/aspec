@@ -181,7 +181,7 @@ a.acr{font:600 12px "Geist Mono",monospace;padding:0 5px;border-radius:5px;backg
 .flist .body{font-family:"Geist Mono",monospace;font-size:12.5px;overflow-wrap:anywhere;flex:1;min-width:0}
 .code{font:700 11.5px "Geist Mono",monospace;padding:2px 7px;border-radius:6px;flex:none}
 .c2{background:var(--done-s);color:var(--done)}.c3{background:var(--info-s);color:var(--info)}.c4{background:var(--doing-s);color:light-dark(#854d0e,#facc15)}.c5{background:var(--bad-s);color:var(--bad)}
-.etbl{margin-top:6px}.etbl td{padding:8px 12px;font-size:14px;vertical-align:top}.etbl td:first-child{width:1%;white-space:nowrap}.etbl td:nth-child(2){width:1%;white-space:nowrap;font-size:12.5px;font-weight:600}.etbl .miss{color:var(--bad);font-size:13px}
+.etbl{margin-top:6px}.etbl td{padding:8px 12px;font-size:14px;vertical-align:top}.etbl td:first-child{width:1%;white-space:nowrap}.etbl td:nth-child(2){width:1%;white-space:nowrap;font-size:12.5px;font-weight:600}.etbl .miss{color:var(--bad);font-size:13px}.etbl td.ecov{width:1%;white-space:nowrap;text-align:right}.etbl .acv{margin:0;justify-content:flex-end;flex-wrap:nowrap}
 .errs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
 .errs .err{display:inline-flex;gap:6px;align-items:center;font:500 12.5px "Geist Mono",monospace;padding:4px 8px 4px 4px;border-radius:8px;border:1px solid var(--line)}
 .errs .err b{padding:1px 6px;border-radius:5px;font-size:11.5px}
@@ -570,7 +570,8 @@ function apiCard(a, bare) {
     ${a.io ? `<div class="sm mut" style="margin-top:4px">${fmt(a.io)}</div>` : ''}
     ${body ? `<div class="acols">${req.length ? `<div><div class="lbl2">Request</div>${reqHtml}</div>` : ''}
       ${res.length ? `<div><div class="lbl2">Response</div><ul class="flist">${res.map((x) => resp(x.text)).join('')}</ul></div>` : ''}</div>
-      ${errs.length ? `<div class="lbl2" style="margin-top:14px">Errors</div><div class="tbl etbl"><table><tbody>${errs.map((e) => e.status || e.code ? `<tr><td>${e.status ? `<span class="code c${e.status[0]}">${esc(e.status)}</span>` : ''}</td><td class="mono">${esc(e.code)}</td><td>${e.when ? fmt(e.when) : '<span class="miss">⚠ chưa ghi khi nào xảy ra</span>'}</td></tr>` : `<tr><td colspan="3">${fmt(e.raw)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${errs.length ? `<div class="lbl2" style="margin-top:14px">Errors</div><div class="tbl etbl"><table><tbody>${errs.map((e) => { const cv = bare || !e.status ? '' : `<td class="ecov">${(() => { const c = A.errCover(doc, e, a); return c.tests.length || c.checks.length ? `<span class="acv">${c.tests.map((t) => `<a class="tcl" href="#x-${esc(t)}">${esc(t)}</a>`).join('')}${c.checks.map((t) => `<button data-open="${esc(t)}">${esc(t)}</button>`).join('')}</span>` : '<span class="miss">⚠ chưa kiểm</span>'; })()}</td>`;
+        return e.status || e.code ? `<tr><td>${e.status ? `<span class="code c${e.status[0]}">${esc(e.status)}</span>` : ''}</td><td class="mono">${esc(e.code)}</td><td>${e.when ? fmt(e.when) : '<span class="miss">⚠ chưa ghi khi nào xảy ra</span>'}</td>${cv}</tr>` : `<tr><td colspan="${bare ? 3 : 4}">${fmt(e.raw)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
       ${notes.map((x) => `<div class="anote">${ic('shield')}<span>${fmt(x.text)}</span></div>`).join('')}${refs.map((x) => fileRow(x.text)).join('')}` : ''}${bare ? '' : covRow(a)}</div>`;
 }
 function ring(s) {
@@ -1105,8 +1106,8 @@ $('#stdBody').innerHTML = `<h3>Quy trình chung (mọi công cụ, mọi agent)<
   <ol class="steps"><li><b>Phân cấp</b> — trả lời 5 câu hỏi → S, M, L hoặc XL.</li><li><b>Làm rõ</b> — agent hỏi lại chỗ mơ hồ, ghi vào [questions].</li>
   <li><b>Yêu cầu</b> — [goal] [scope] [reqs]: viết CÁI GÌ, mỗi yêu cầu có tiêu chí WHEN … THEN ….</li><li><b>Thiết kế</b> — [design] [components] [data] [api] [flow] [decisions]: viết LÀM SAO.</li>
   <li><b>Test case</b> — [tests]: bộ nghiệm thu contract và cả spec, viết sau thiết kế, xếp theo điểm vào; không gắn vào task, chạy toàn bộ trước khi đóng spec.</li>
-  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có <code>check:</code> ghi tiêu chí nó kiểm, vd. <code>(R3.2)</code>; check ghi điều task cần kiểm (lưu DB ra sao, gọi lại trả gì…); agent tự chọn unit hay integration test.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
-  <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>check:</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, lint sạch, đạt các tiêu chí [verify], status → done.</li></ol>
+  <li><b>Kế hoạch</b> — [phases] [tasks]: chia việc nhỏ; title là câu mô tả cho người đọc; mỗi task có <code>check:</code> ghi tiêu chí nó kiểm, vd. <code>(R3.2)</code>; check ghi điều task cần kiểm (lưu DB ra sao, gọi lại trả gì…); agent tự chọn unit hay integration test.</li><li><b>Tự kiểm như người làm</b> — chạy <code>ctx</code> từng task, đọc như agent nhận task: còn phải đoán gì thì bổ sung spec.</li><li><b>Duyệt</b> — người duyệt theo cổng của cấp, sửa status → approved.</li>
+  <li><b>Thực thi theo vòng</b> — <code>ctx</code> → làm 1 task → kiểm chứng đủ tiêu chí <code>check:</code> → <code>done</code>.</li><li><b>Đóng</b> — mọi task done, mọi test case trong [tests] pass, đạt [verify], status → done.</li></ol>
   <h3 class="sub">Mục bắt buộc theo cấp</h3>
   <div class="tbl"><table><thead><tr><th>Level</th><th>Adds sections</th><th>Review gate</th></tr></thead><tbody>${A.LEVELS.map((l) => `<tr><td><b>${LV_VI[l]}</b></td><td>${A.REQUIRED[l].map((x) => esc(SEC_VI[x] || x)).join('<br>')}</td><td>${GATE[l]}</td></tr>`).join('')}</tbody></table></div>
   <h3 class="sub">Cú pháp</h3>

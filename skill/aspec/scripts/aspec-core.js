@@ -212,6 +212,7 @@
     rows(doc, 'api').forEach(function (a) {
       if (lvlIdx < 2 || !ENTRY.test(a.sig)) return;
       var k = function (c) { return a.sub.some(function (x) { return x.k === c; }); }, http = /^(GET|POST|PUT|PATCH|DELETE)\s/i.test(a.sig), msg = /^(CONSUME|PUBLISH)\s/i.test(a.sig);
+      if (http && (tests.length || tasks.length)) errItems(a).forEach(function (e) { if (!e.status) return; var c = errCover(doc, e, a); if (!c.tests.length && !c.checks.length) add('err', a.sig + ': lỗi ' + e.status + (e.code ? ' ' + e.code : '') + ' chưa được kiểm — thêm test case hoặc check: … → ' + e.status + (e.code ? ' ' + e.code : ''), e.line); });
       if (http) errItems(a).forEach(function (e) { if (e.status && !e.when) add('err', a.sig + ': lỗi ' + e.status + (e.code ? ' ' + e.code : '') + ' chưa ghi khi nào xảy ra — viết: err: <mã HTTP> <mã lỗi> — <khi nào xảy ra>, mỗi lỗi một dòng', e.line); });
       if (!k('@') && http && (!k('>') || !k('!'))) add('err', 'API ' + a.sig + ': cần phản hồi (res: 200 …) và lỗi (err: 4xx …), hoặc trỏ tới OpenAPI (file: api/openapi.yaml#…)', a.line);
       if (!k('@') && !http && !/^PUBLISH/i.test(a.sig) && (!k('>') || !k('!'))) add('err', a.sig + ': cần kết quả (res: …) và cách xử lý lỗi (err: thử lại, DLQ, trạng thái lỗi…)', a.line);
@@ -287,6 +288,13 @@
       });
     });
     return out;
+  }
+  // Where an HTTP error is verified: a test case or task check that mentions its code (or its status when there is no code).
+  function errCover(doc, e, api) {
+    var key = e.code || e.status, re = new RegExp('(^|[^\\w])' + String(key).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&') + '(?![\\w])'), ar = api ? apiRe(api.sig) : null;
+    var tasks = rows(doc, 'tasks'), own = ar ? tasks.filter(function (t) { return ar.test(t.title + ' \n ' + t.sub.map(function (x) { return x.text; }).join(' \n ')); }) : [];
+    return { tests: rows(doc, 'tests').filter(function (t) { return (!ar || ar.test(t.input)) && (re.test(t.expect) || re.test(t.input)); }).map(function (t) { return t.id; }),
+      checks: (own.length ? own : tasks).filter(function (t) { return re.test(checkText(t)); }).map(function (t) { return t.id; }) };
   }
   function isWrite(sig) { return /^(POST|PUT|PATCH|DELETE|CONSUME|JOB)\s/i.test(sig); }
   function isOut(sig) { return /^PUBLISH\s/i.test(sig); }
@@ -443,12 +451,12 @@
     s = s.replace(/level: S/, 'level: ' + level).replace(/\{\{today\}\}/g, today);
     if (i >= 2) s = s.replace('T1 | - | Việc cần làm | - | - | todo', 'T1 | P1 | Việc cần làm | - | - | todo\n  @ duong/dan/File.java#ham\n  - Bước làm');
     if (i >= 1) s = s.replace(/(T1 \| [^|]+\| Việc cần làm \| - \| )- \| todo/, '$1R1 | todo').replace('  > Tiêu chí để biết task đã đúng', '  > (R1.1) Tiêu chí để biết task đã đúng');
-    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | API tạo x (POST /api/x) | T1 | R1 | todo\n  > Request hợp lệ → 200, x được lưu vào DB và đọc lại đúng các trường\n');
+    if (i >= 2) s = s.replace('  > (R1.1) Tiêu chí để biết task đã đúng\n', '  > (R1.1) Tiêu chí để biết task đã đúng\nT2 | P1 | API tạo x (POST /api/x) | T1 | R1 | todo\n  > Request hợp lệ → 200, x được lưu vào DB và đọc lại đúng các trường\n  > Thiếu field → 400 INVALID_INPUT, không lưu gì\n  > id không tồn tại → 404 NOT_FOUND\n');
     return fmt(s);
   }
 
   var API = { COLS: COLS, LEVELS: LEVELS, REQUIRED: REQUIRED, TASK_ST: TASK_ST, DOC_ST: DOC_ST, KV: KV,
     parse: parse, lint: lint, next: next, stats: stats, rows: rows, list: list, required: required,
-    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, errItems: errItems, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover, testEntry: testEntry, testRunners: testRunners, tcIds: tcIds, ENTRY: ENTRY };
+    setCell: setCell, appendTo: appendTo, template: template, context: context, group: group, setMeta: setMeta, setTask: setTask, fmt: fmt, errItems: errItems, errCover: errCover, HEADERS: HEADERS, KW: KW, acList: acList, coverage: coverage, isTestRunner: isTestRunner, apiCover: apiCover, riskCover: riskCover, testEntry: testEntry, testRunners: testRunners, tcIds: tcIds, ENTRY: ENTRY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ASpec = API;
 })(typeof window !== 'undefined' ? window : this);
