@@ -15,6 +15,12 @@
 
 Mỗi lần một task.
 
+## Viết test cho check — không được làm cho pass bằng mọi giá
+- **Không giả (mock) thứ mà check nói tới.** Check về DB thì test với DB thật (vd. Testcontainers); check về message thì kiểm message thật sự được phát. Chỉ giả hệ thống bên ngoài không điều khiển được (broker, dịch vụ của bên thứ ba).
+- **Kiểm đúng giá trị ghi trong check**, không chỉ "không lỗi" hay "khác null".
+- **Không sửa check hay nới điều kiện kiểm để test pass.** Test fail mà spec đúng thì sửa code; spec sai thì sửa spec và báo người dùng.
+- Ghi chú khi `done` nêu test nào kiểm check nào (vd. `OrderPlannerTest#skipsBelowLot → R3.2`).
+
 ## Khi spec không còn đúng
 - Thiếu bước, sai file, thiếu trường hợp biên trong phạm vi: sửa đúng dòng trong spec (thêm `check:` hoặc test case nếu cần), chạy `aspec lint`, làm tiếp.
 - Test case trong [tests] sai vì thiết kế đổi, hoặc cần đổi [reqs], [api], [decisions], hoặc phát sinh việc ngoài [scope]: dừng, ghi [questions], hỏi người dùng.

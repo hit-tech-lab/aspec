@@ -14,10 +14,10 @@ skill/aspec/           skill cho agent
   references/          hướng dẫn từng bước: yêu cầu, thiết kế, test case và task, thực thi, cú pháp
   scripts/aspec.js     CLI: list · brief · ctx · set · done · log · lint · new
   scripts/aspec-core.js bộ đọc và kiểm tra spec, dùng chung cho CLI và trang
-specs/                 spec ví dụ (iTracker) — mỗi việc một file, xong thì chuyển vào specs/archive/
+examples/              spec ví dụ (iTracker) để xem trang — không phải spec của repo này
 vendor/elk.bundled.js  thư viện xếp đồ thị ELK, để trang chạy được khi không có mạng
 viewer/src.html        mã nguồn của trang
-build.py               build aspec.html từ viewer/, skill/ và specs/
+build.py               build aspec.html từ viewer/, skill/ và examples/
 ```
 
 ## Dùng với agent
@@ -28,8 +28,8 @@ Agent không hỗ trợ skill: dán nội dung `skill/aspec/SKILL.md` vào `AGEN
 Sau đó giao yêu cầu như bình thường. Agent tự tạo spec trong `specs/`, dừng ở cổng duyệt theo cấp của việc, rồi làm từng task.
 
 ```
-node skill/aspec/scripts/aspec.js list specs
-node skill/aspec/scripts/aspec.js ctx specs/ITR-REB-01-rebalance.aspec
+node skill/aspec/scripts/aspec.js list examples
+node skill/aspec/scripts/aspec.js ctx examples/ITR-REB-01-rebalance.aspec
 ```
 
 ## Xem spec
@@ -38,7 +38,7 @@ Mở `aspec.html` bằng Chrome hoặc Edge, bấm **Thư mục specs** và ch�
 
 ## Build
 
-Sau khi sửa `viewer/src.html`, `skill/` hoặc `specs/`:
+Sau khi sửa `viewer/src.html`, `skill/` hoặc `examples/`:
 
 ```
 python3 build.py

@@ -36,7 +36,14 @@ T4 | P1 | Tính lệnh mua/bán từ danh mục cũ sang mới | T2, T3 | R3 | t
   check: (R3.2) Chênh lệch 80 cổ phiếu → không sinh lệnh
 ```
 - **title**: câu mô tả kết quả cho người đọc, không dùng tên hàm/class.
-- **`check:`** bắt buộc: điều task cần kiểm, cụ thể và quan sát được — tính ra gì, lưu DB ra sao, gọi lại trả gì. Mỗi check một test; agent tự chọn unit hay integration test. Kiểm một tiêu chí thì ghi `(R3.2)` ở đầu. Không ghi test case (`TC…`) vào check.
+- **`check:`** bắt buộc: `tình huống cụ thể → kết quả đo được` — tính ra gì, lưu DB ra sao, gọi lại trả gì. Mỗi check một test; agent tự chọn unit hay integration test. Kiểm một tiêu chí thì ghi `(R3.2)` ở đầu. Không ghi test case (`TC…`) vào check.
+
+  | Mơ hồ (test nào cũng pass được) | Cụ thể |
+  |---|---|
+  | Lưu dữ liệu đúng | Tạo run kỳ 2026-12 → đọc lại từ DB có status PENDING, đúng accountId |
+  | Xử lý lỗi broker | Lệnh 3 lỗi → không gửi lệnh 4, DB còn trade_tx của lệnh 1–2 |
+  | Tính lệnh chính xác | Chênh lệch 80 cổ phiếu (dưới 1 lô) → không sinh lệnh |
+  | API hoạt động | Kỳ đang RUNNING → 409 RUN_IN_PROGRESS, không tạo run mới |
 - **`file:`** và **`step:`** (từ cấp L): file sẽ sửa; bước chỉ ghi điều không tự suy ra được (công thức, quy tắc, `theo D2`, `giảm K1`).
 - Nhắc API, quyết định, rủi ro bằng ID hoặc đúng đường dẫn để `aspec ctx` gom ngữ cảnh.
 

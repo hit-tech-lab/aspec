@@ -15,9 +15,9 @@ def js(o):
 html = (root / 'viewer' / 'src.html').read_text(encoding='utf-8')
 html = html.replace('/*__CORE__*/', (scripts / 'aspec-core.js').read_text(encoding='utf-8'))
 
-examples = sorted((root / 'specs').rglob('*.aspec'))
+examples = sorted((root / 'examples').rglob('*.aspec'))
 html = html.replace('/*__EXAMPLES__*/[]', js([
-    {'name': f.relative_to(root / 'specs').as_posix(), 'text': f.read_text(encoding='utf-8')} for f in examples
+    {'name': f.relative_to(root / 'examples').as_posix(), 'text': f.read_text(encoding='utf-8')} for f in examples
 ]))
 html = html.replace("/*__AGENTMD__*/''", js((skill / 'SKILL.md').read_text(encoding='utf-8')))
 

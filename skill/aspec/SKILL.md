@@ -37,7 +37,7 @@ Cổng duyệt: M duyệt [reqs]; L duyệt thêm thiết kế, [api] và [tests
 9. Mục dạng bảng có hàng tiêu đề `// …`; chạy `aspec fmt <file>` sau khi thêm mục.
 
 ## Test
-- **`check:` của task**: ghi điều task cần kiểm, cụ thể và quan sát được (tính ra gì, lưu DB ra sao, gọi lại trả gì). Bạn tự chọn unit test hay integration test cho từng check theo việc task chạm tới và quy ước của repo. Viết test trước khi code; task chỉ `done` khi mọi check đã có test pass.
+- **`check:` của task**: ghi điều task cần kiểm, cụ thể và quan sát được (tính ra gì, lưu DB ra sao, gọi lại trả gì). Bạn tự chọn unit test hay integration test cho từng check theo việc task chạm tới và quy ước của repo. Viết test trước khi code; không giả (mock) thứ mà check nói tới, không nới điều kiện kiểm để test pass; task chỉ `done` khi mọi check đã có test pass.
 - **[tests]**: bộ test case nghiệm thu contract và cả spec, gọi qua điểm vào như bên ngoài gọi. Không gắn vào task. Chạy toàn bộ trước khi đóng spec; tất cả phải pass.
 - Logic tính toán kiểm ở `check:` của task làm logic đó; không viết test case trong [tests] chỉ để kiểm lại phép tính.
 
