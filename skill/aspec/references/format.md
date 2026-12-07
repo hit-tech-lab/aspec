@@ -19,7 +19,7 @@ Viết thụt lề ngay dưới dòng bảng mà nó thuộc về. Mỗi dòng b
 | `ac:` | yêu cầu | tiêu chí chấp nhận, dạng `WHEN … THEN …`; đánh số theo thứ tự: R3.1, R3.2… |
 | `check:` | task | điều task phải kiểm chứng (một test); kiểm tiêu chí nào thì ghi số ở đầu: `(R3.2) …` |
 | `step:` | task | một bước làm: công thức, quy tắc, thứ tự |
-| `file:` | task, API | file (và `#hàm`) sẽ sửa; với API là đường dẫn OpenAPI |
+| `file:` | task | file (và `#hàm`) sẽ sửa |
 | `req:` | API | dữ liệu vào: `vị trí tên: kiểu`, vị trí là path/query/header/body |
 | `res:` | API | phản hồi thành công: `mã {cấu trúc}` |
 | `err:` | API | mỗi lỗi một dòng: `<mã HTTP> <mã lỗi> — <khi nào xảy ra>`, mã lỗi chữ hoặc số; với message/job: `tình huống → cách xử lý` |
@@ -73,8 +73,6 @@ POST /api/rebalance/runs | Tạo một lần chạy | R1, R6
   err: 409 RUN_IN_PROGRESS — kỳ này đang có run PENDING hoặc RUNNING
   note: Bearer token, quyền portfolio:write; idempotent theo (accountId, period)
 ```
-API đã có OpenAPI: thay các dòng trên bằng `file: api/openapi.yaml#/paths/...`.
-
 Message và job viết cùng mục [api]:
 ```
 CONSUME rebalance.requested | Nhận yêu cầu rebalance từ hệ thống khác | R1

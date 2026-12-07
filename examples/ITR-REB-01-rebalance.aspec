@@ -71,7 +71,7 @@ holding | account_id uuid, symbol varchar(10), qty bigint, avg_price numeric(19,
 trade_tx | id uuid pk, run_id uuid fk, symbol varchar(10), side BUY/SELL, qty bigint, price numeric(19,4), status varchar(16)
 
 [api]
-// entry: METHOD /path · CONSUME topic · PUBLISH topic · JOB name | description | reqs — sub-lines: req: location name: type · res: result · err: <http status> <error code> — when it happens (one per line) · note: · file: OpenAPI/AsyncAPI
+// entry: METHOD /path · CONSUME topic · PUBLISH topic · JOB name | description | reqs — sub-lines: req: location name: type · res: result · err: <http status> <error code> — when it happens (one per line) · note:
 POST /api/rebalance/runs | Tạo một lần chạy rebalance cho kỳ | R1, R6
   req: header Idempotency-Key: string, tùy chọn
   req: body accountId: uuid, bắt buộc

@@ -1127,7 +1127,6 @@ POST /api/x | mô tả | R1     // [api]; cũng có: CONSUME topic · PUBLISH to
   res: 200 {id: uuid}        //   phản hồi
   err: 409 CONFLICT — khi …  //   mỗi lỗi một dòng: mã, tên, khi nào
   note: …                    //   xác thực, quyền, ghi chú
-  file: api/openapi.yaml#…   //   hoặc trỏ tới OpenAPI
 TC1 | R1.2, K1 | POST /api/x {…} | kết quả  // [tests]: test case nghiệm thu; R1.2 = ac thứ 2 của R1; K1 = rủi ro</pre>
   <div class="tbl"><table><thead><tr><th>Section</th><th>Columns</th></tr></thead><tbody>${Object.entries(A.COLS).map(([k, v]) => `<tr><td class="mono">[${k}]</td><td class="mono sm">${v.join(' | ')}</td></tr>`).join('')}</tbody></table></div>`;
 $('#bStd').onclick = () => $('#dStd').showModal();
